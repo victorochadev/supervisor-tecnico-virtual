@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisor Técnico Virtual</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // Tema: carrega antes do render para evitar flash
+    ;(function() {
+      var saved = localStorage.getItem('sv-theme') || 'dark'
+      document.documentElement.setAttribute('data-theme', saved)
+      document.addEventListener('DOMContentLoaded', function() {
+        var btn = document.getElementById('theme-toggle')
+        if (!btn) return
+        btn.addEventListener('click', function() {
+          var current = document.documentElement.getAttribute('data-theme')
+          var next = current === 'dark' ? 'light' : 'dark'
+          document.documentElement.setAttribute('data-theme', next)
+          localStorage.setItem('sv-theme', next)
+        })
+      })
+    })()
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+<body>
+
+  <!-- ===================== HEADER ===================== -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="header-brand">
+        <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18"/>
+        </svg>
+        <div class="header-title-group">
+          <h1 class="header-title">Supervisor Técnico Virtual</h1>
+          <p class="header-subtitle">Monitoramento em tempo real de atendimentos</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <button class="theme-toggle" id="theme-toggle" aria-label="Alternar tema claro/escuro">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="5"/>
+            <line x1="12" y1="1" x2="12" y2="3"/>
+            <line x1="12" y1="21" x2="12" y2="23"/>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+            <line x1="1" y1="12" x2="3" y2="12"/>
+            <line x1="21" y1="12" x2="23" y2="12"/>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+        <span class="live-badge">
+          <span class="live-dot"></span>
+          AO VIVO
+        </span>
+        <span class="last-update">Última atualização: <span id="last-update-time">--:--:--</span></span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================== MAIN ===================== -->
+  <main class="main">
+
+    <!-- -------- SUMMARY CARDS -------- -->
+    <section class="summary-section" aria-label="Resumo de atendimentos">
+      <div class="summary-grid">
+
+        <div class="summary-card summary-card--red">
+          <div class="summary-card__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="12"/>
+              <line x1="12" y1="16" x2="12.01" y2="16"/>
+            </svg>
+          </div>
+          <div class="summary-card__body">
+            <span class="summary-card__label">Críticos</span>
+            <span class="summary-card__count" id="summary-red">0</span>
+          </div>
+        </div>
+
+        <div class="summary-card summary-card--yellow">
+          <div class="summary-card__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+              <line x1="12" y1="9" x2="12" y2="13"/>
+              <line x1="12" y1="17" x2="12.01" y2="17"/>
+            </svg>
+          </div>
+          <div class="summary-card__body">
+            <span class="summary-card__label">Atenção</span>
+            <span class="summary-card__count" id="summary-yellow">0</span>
+          </div>
+        </div>
+
+        <div class="summary-card summary-card--green">
+          <div class="summary-card__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+              <polyline points="22 4 12 14.01 9 11.01"/>
+            </svg>
+          </div>
+          <div class="summary-card__body">
+            <span class="summary-card__label">Normais</span>
+            <span class="summary-card__count" id="summary-green">0</span>
+          </div>
+        </div>
+
+        <div class="summary-card summary-card--blue">
+          <div class="summary-card__icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 11 12 14 22 4"/>
+              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+            </svg>
+          </div>
+          <div class="summary-card__body">
+            <span class="summary-card__label">Finalizados Hoje</span>
+            <span class="summary-card__count" id="summary-closed">0</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- -------- ACTIVE ALERTS -------- -->
+    <section class="alerts-section" aria-label="Alertas ativos">
+      <div class="section-header">
+        <h2 class="section-title">
+          <svg class="section-title__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          Alertas Ativos
+        </h2>
+        <span class="section-badge" id="alerts-count-badge">0 alertas</span>
+      </div>
+
+      <div class="alerts-list" id="alerts-list" role="list">
+        <!-- Estado vazio — removido pelo app.js quando há dados -->
+        <div class="empty-state" id="alerts-empty">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M9 12l2 2 4-4m6 2a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/>
+          </svg>
+          <p>Nenhum alerta ativo no momento</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- -------- SATISFACTION BY AGENT -------- -->
+    <section class="satisfaction-section" aria-label="Satisfação dos clientes por técnico">
+      <div class="section-header">
+        <h2 class="section-title">
+          <svg class="section-title__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+          </svg>
+          Satisfação dos Clientes
+        </h2>
+        <span class="section-badge" id="sat-avg-badge">Sem avaliações ainda</span>
+      </div>
+      <div class="sat-table-wrapper">
+        <table class="sat-table">
+          <thead>
+            <tr>
+              <th class="sat-col-agent">Técnico</th>
+              <th class="sat-col-count">Avaliações</th>
+              <th class="sat-col-stars">Média</th>
+              <th class="sat-col-high">Alta (4–5 ★)</th>
+              <th class="sat-col-mid">Média (3 ★)</th>
+              <th class="sat-col-low">Baixa (1–2 ★)</th>
+            </tr>
+          </thead>
+          <tbody id="satisfaction-tbody">
+            <tr><td colspan="6" class="sat-empty">Carregando...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- -------- AGENDAMENTOS -------- -->
+    <section class="scheduling-section" aria-label="Agendamentos técnicos">
+      <div class="section-header">
+        <h2 class="section-title">
+          <svg class="section-title__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+          Agendamentos
+        </h2>
+        <div class="scheduling-header-right">
+          <select class="filter-select" id="filter-agent" aria-label="Filtrar por técnico">
+            <option value="all">Todos os técnicos</option>
+          </select>
+          <span class="section-badge" id="appointments-count-badge">0 agendamentos</span>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="scheduling-table" role="grid">
+          <thead>
+            <tr>
+              <th scope="col" class="appt-col-datetime">Data / Hora</th>
+              <th scope="col" class="appt-col-client">Cliente</th>
+              <th scope="col" class="appt-col-phone">Telefone</th>
+              <th scope="col" class="appt-col-agent">Técnico</th>
+              <th scope="col" class="appt-col-status">Status</th>
+            </tr>
+          </thead>
+          <tbody id="appointments-tbody">
+            <tr>
+              <td colspan="5">
+                <div class="table-empty">
+                  <div class="spinner"></div>
+                  <span>Carregando agendamentos...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- -------- ALL CONVERSATIONS TABLE -------- -->
+    <section class="table-section" aria-label="Todos os atendimentos">
+      <div class="section-header">
+        <h2 class="section-title">
+          <svg class="section-title__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+            <line x1="3" y1="9" x2="21" y2="9"/>
+            <line x1="3" y1="15" x2="21" y2="15"/>
+            <line x1="9" y1="9" x2="9" y2="21"/>
+          </svg>
+          Todos os Atendimentos
+        </h2>
+        <div class="table-filters">
+          <select class="filter-select" id="filter-status" aria-label="Filtrar por status">
+            <option value="all">Todos os status</option>
+            <option value="open">Abertos</option>
+            <option value="resolved">Resolvidos</option>
+            <option value="closed">Fechados</option>
+          </select>
+          <select class="filter-select" id="filter-urgency" aria-label="Filtrar por urgência">
+            <option value="all">Toda urgência</option>
+            <option value="red">Crítico</option>
+            <option value="yellow">Atenção</option>
+            <option value="green">Normal</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="conversations-table" role="grid">
+          <thead>
+            <tr>
+              <th scope="col" class="col-status">Status</th>
+              <th scope="col" class="col-client">Cliente / Telefone</th>
+              <th scope="col" class="col-agent">Agente</th>
+              <th scope="col" class="col-problem">Problema Detectado</th>
+              <th scope="col" class="col-lastmsg">Última Mensagem</th>
+              <th scope="col" class="col-time">Tempo Aberto</th>
+              <th scope="col" class="col-actions">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="conversations-table-body">
+            <!-- Linha de loading / empty renderizada pelo app.js -->
+            <tr class="table-empty-row" id="table-empty-row">
+              <td colspan="7">
+                <div class="table-empty">
+                  <div class="spinner"></div>
+                  <span>Carregando atendimentos...</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- DRAWER OVERLAY -->
+  <div class="drawer-overlay" id="drawer-overlay"></div>
+
+  <!-- DRAWER DE DETALHES -->
+  <aside class="drawer" id="details-drawer" aria-label="Detalhes do atendimento">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <h3 class="drawer-client" id="drawer-client-name"></h3>
+        <div class="drawer-meta-row">
+          <span class="drawer-phone" id="drawer-phone"></span>
+          <span class="drawer-agent-label">Agente: <span id="drawer-agent-name"></span></span>
+        </div>
+      </div>
+      <div class="drawer-header-actions">
+        <span class="drawer-urgency-badge" id="drawer-urgency-badge"></span>
+        <button class="drawer-close-btn" id="drawer-close" aria-label="Fechar detalhes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="drawer-body" id="drawer-body">
+      <div class="drawer-loading">
+        <div class="spinner"></div>
+        <span>Carregando mensagens...</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ===================== TOAST CONTAINER ===================== -->
+  <div class="toast-container" id="toast-container" role="region" aria-live="polite" aria-label="Notificações"></div>
+
+  <!-- ===================== TEMPLATES (hidden, clonados pelo app.js) ===================== -->
+
+  <!--
+    ALERT CARD TEMPLATE
+    Clonar com: document.getElementById('tpl-alert-card').content.cloneNode(true)
+    Preencher:
+      .alert-card             -> adicionar classe urgency-red | urgency-yellow | urgency-green
+      .alert-card__badge      -> adicionar classe badge--red | badge--yellow | badge--green + texto (CRÍTICO / ATENÇÃO / NORMAL)
+      .alert-card__client     -> contact_name
+      .alert-card__phone      -> contact_phone
+      .alert-card__reason     -> urgency_reason
+      .alert-card__type       -> alert_type label
+      .alert-card__agent      -> agent_name
+      .alert-card__time       -> last_message_at formatado
+  -->
+  <template id="tpl-alert-card">
+    <article class="alert-card" role="listitem">
+      <div class="alert-card__stripe"></div>
+      <div class="alert-card__content">
+        <div class="alert-card__top">
+          <span class="badge alert-card__badge"></span>
+          <span class="alert-type-chip alert-card__type"></span>
+          <span class="alert-card__time"></span>
+        </div>
+        <div class="alert-card__middle">
+          <span class="alert-card__client"></span>
+          <span class="alert-card__phone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="phone-icon">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.29 6.29l1.28-.95a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <span class="alert-card__phone-number"></span>
+          </span>
+        </div>
+        <p class="alert-card__reason"></p>
+        <div class="alert-card__footer">
+          <span class="alert-card__agent-label">Agente:</span>
+          <span class="alert-card__agent"></span>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <!--
+    TABLE ROW TEMPLATE
+    Clonar com: document.getElementById('tpl-table-row').content.cloneNode(true)
+    Preencher:
+      tr                          -> adicionar classe urgency-red | urgency-yellow | urgency-green
+      .row-status-dot             -> adicionar classe dot--red | dot--yellow | dot--green
+      .row-status-label           -> texto do status (Aberto / Resolvido / Fechado)
+      .row-client-name            -> contact_name
+      .row-client-phone-number    -> contact_phone
+      .row-agent                  -> agent_name
+      .row-problem                -> urgency_reason
+      .row-alert-chip             -> alert_type label
+      .row-lastmsg                -> last_message_at formatado
+      .row-time-open              -> tempo calculado
+      [data-action="view"]        -> set data-id para o ID do atendimento
+      [data-action="resolve"]     -> set data-id
+  -->
+  <template id="tpl-table-row">
+    <tr>
+      <td class="col-status">
+        <div class="status-cell">
+          <span class="status-dot row-status-dot"></span>
+          <span class="status-label row-status-label"></span>
+        </div>
+      </td>
+      <td class="col-client">
+        <div class="client-cell">
+          <span class="client-name row-client-name"></span>
+          <span class="client-phone row-client-phone">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="phone-icon phone-icon--sm">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.29 6.29l1.28-.95a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <span class="row-client-phone-number"></span>
+          </span>
+        </div>
+      </td>
+      <td class="col-agent row-agent"></td>
+      <td class="col-problem">
+        <div class="problem-cell">
+          <span class="alert-type-chip row-alert-chip"></span>
+          <span class="row-problem"></span>
+        </div>
+      </td>
+      <td class="col-lastmsg row-lastmsg"></td>
+      <td class="col-time row-time-open"></td>
+      <td class="col-actions">
+        <div class="actions-cell">
+          <button class="btn-text btn-text--view" data-action="view" data-id="">Ver detalhes</button>
+          <button class="btn-text btn-text--resolve" data-action="resolve" data-id="">Resolver</button>
+        </div>
+      </td>
+    </tr>
+  </template>
+
+  <!--
+    TOAST TEMPLATE
+    Clonar com: document.getElementById('tpl-toast').content.cloneNode(true)
+    Preencher:
+      .toast              -> adicionar classe toast--red | toast--yellow | toast--green | toast--info
+      .toast__title       -> título curto
+      .toast__body        -> mensagem completa
+    Controle:
+      - Adicionar classe 'toast--show' para entrada
+      - Remover classe 'toast--show' (ou remover elemento) para saída
+  -->
+  <template id="tpl-toast">
+    <div class="toast" role="alert">
+      <div class="toast__icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </div>
+      <div class="toast__content">
+        <strong class="toast__title"></strong>
+        <span class="toast__body"></span>
+      </div>
+      <button class="toast__close" aria-label="Fechar notificação">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+  </template>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

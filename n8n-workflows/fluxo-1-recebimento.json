@@ -1,0 +1,229 @@
+{
+  "name": "Fluxo 1 - Recebimento de Mensagens",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "callbell-webhook",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "f1-node-1",
+      "name": "Webhook Callbell",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "callbell-webhook-fluxo1"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\n\nconst conversation_id = body?.conversation?.uuid ?? null;\nconst contact_name = body?.conversation?.contact?.name ?? body?.contact?.name ?? 'Desconhecido';\nconst contact_phone = body?.conversation?.contact?.phone_number ?? body?.contact?.phone_number ?? null;\nconst agent_id = body?.conversation?.assigned_agent?.uuid ?? body?.conversation?.assigned_user?.id ?? null;\nconst agent_name = body?.conversation?.assigned_agent?.name ?? body?.conversation?.assigned_user?.name ?? null;\nconst conv_status = body?.conversation?.status ?? 'open';\nconst message_content = (body?.message?.body ?? '').trim();\nconst sender_type = body?.message?.sender?.type ?? 'contact';\nconst sent_at = body?.message?.created_at ?? new Date().toISOString();\nconst message_uuid = body?.message?.uuid ?? null;\n\nif (!conversation_id) {\n  throw new Error('conversation_id ausente no payload do Callbell');\n}\n\nconst ratingNum = parseInt(message_content, 10);\nconst isRating = sender_type === 'contact' && !isNaN(ratingNum) && ratingNum >= 1 && ratingNum <= 5;\n\nreturn [{\n  json: {\n    conversation_id,\n    contact_name,\n    contact_phone,\n    agent_id,\n    agent_name,\n    conv_status,\n    message_content,\n    sender_type,\n    sent_at,\n    message_uuid,\n    isRating,\n    ratingNum: isRating ? ratingNum : null\n  }\n}];"
+      },
+      "id": "f1-node-2",
+      "name": "Normalizar Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-rating",
+              "leftValue": "={{ $json.isRating }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "f1-node-rating-if",
+      "name": "É Avaliação do Cliente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?callbell_conversation_id=eq.{{ $json.conversation_id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{$env.SUPABASE_ANON_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_ANON_KEY}}" },
+            { "name": "Content-Type",  "value": "application/json" },
+            { "name": "Prefer",        "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer_rating\": {{ $json.ratingNum }}\n}",
+        "options": {}
+      },
+      "id": "f1-node-rating-patch",
+      "name": "Salvar Avaliação Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 160]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"ok\", \"message\": \"Avaliação registrada\" }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "f1-node-rating-respond",
+      "name": "Respond 200 Avaliação",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1130, 160]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type",  "value": "application/json" },
+            { "name": "Prefer",        "value": "resolution=merge-duplicates,return=representation" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"callbell_conversation_id\": \"{{$json.conversation_id}}\",\n  \"contact_name\": \"{{$json.contact_name}}\",\n  \"contact_phone\": \"{{$json.contact_phone}}\",\n  \"agent_id\": \"{{$json.agent_id}}\",\n  \"agent_name\": \"{{$json.agent_name}}\",\n  \"status\": \"{{$json.conv_status}}\",\n  \"urgency_level\": \"green\",\n  \"updated_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f1-node-3",
+      "name": "Upsert Conversations Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const conv = $('Upsert Conversations Supabase').first().json;\nconst norm = $('Normalizar Payload').first().json;\n\nlet internal_conv_id = null;\nif (Array.isArray(conv) && conv.length > 0) {\n  internal_conv_id = conv[0].id;\n} else if (conv?.id) {\n  internal_conv_id = conv.id;\n}\n\nreturn [{\n  json: {\n    ...norm,\n    internal_conv_id\n  }\n}];"
+      },
+      "id": "f1-node-4",
+      "name": "Extrair ID Interno da Conversa",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1130, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type",  "value": "application/json" },
+            { "name": "Prefer",        "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$json.internal_conv_id}}\",\n  \"sender_type\": \"{{$json.sender_type}}\",\n  \"content\": \"{{$json.message_content}}\",\n  \"sent_at\": \"{{$json.sent_at}}\"\n}",
+        "options": {}
+      },
+      "id": "f1-node-5",
+      "name": "Insert Message Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.N8N_WEBHOOK_BASE_URL}}/webhook/analise-ia",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Normalizar Payload').first().json.conversation_id}}\",\n  \"internal_conv_id\": \"{{$('Extrair ID Interno da Conversa').first().json.internal_conv_id}}\"\n}",
+        "options": {}
+      },
+      "id": "f1-node-6",
+      "name": "Acionar Fluxo 2 Analise IA",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1570, 420]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"ok\", \"message\": \"Mensagem recebida e processada\" }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "f1-node-7",
+      "name": "Respond 200 OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1570, 600]
+    }
+  ],
+  "connections": {
+    "Webhook Callbell": {
+      "main": [
+        [{ "node": "Normalizar Payload", "type": "main", "index": 0 }]
+      ]
+    },
+    "Normalizar Payload": {
+      "main": [
+        [{ "node": "É Avaliação do Cliente?", "type": "main", "index": 0 }]
+      ]
+    },
+    "É Avaliação do Cliente?": {
+      "main": [
+        [{ "node": "Salvar Avaliação Supabase", "type": "main", "index": 0 }],
+        [{ "node": "Upsert Conversations Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "Salvar Avaliação Supabase": {
+      "main": [
+        [{ "node": "Respond 200 Avaliação", "type": "main", "index": 0 }]
+      ]
+    },
+    "Upsert Conversations Supabase": {
+      "main": [
+        [{ "node": "Extrair ID Interno da Conversa", "type": "main", "index": 0 }]
+      ]
+    },
+    "Extrair ID Interno da Conversa": {
+      "main": [
+        [{ "node": "Insert Message Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "Insert Message Supabase": {
+      "main": [
+        [
+          { "node": "Acionar Fluxo 2 Analise IA", "type": "main", "index": 0 },
+          { "node": "Respond 200 OK", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "fluxo-1-v2",
+  "meta": { "templateCredsSetupCompleted": true },
+  "id": "fluxo-1-recebimento",
+  "tags": ["supervisor-tecnico"]
+}

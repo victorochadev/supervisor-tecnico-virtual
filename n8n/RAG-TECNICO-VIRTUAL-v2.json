@@ -1,0 +1,711 @@
+{
+  "name": "RAG - TÉCNICO VIRTUAL",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "jet-ia",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "063f082a-9305-49d6-8fbe-e5427f0144ab",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [-2160, 800],
+      "webhookId": "4b9892a0-33cb-47a6-a646-f20576698776"
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $input.first().json;\n\nconst cb =\n  payload?.body?.payload ||\n  payload?.body ||\n  payload?.payload ||\n  payload;\n\nconst rawMessage =\n  cb?.text ||\n  (typeof cb?.body === 'string' ? cb.body : null) ||\n  cb?.message ||\n  '';\n\nconst message =\n  typeof rawMessage === 'string'\n    ? rawMessage.trim().replace(/[\\r\\n\\t]+/g, ' ')\n    : JSON.stringify(rawMessage);\n\nconst isFromUser = cb?.status === 'received';\nconst hasValidMessage = message && message !== '{}' && message.trim() !== '';\n\nconst eventType = payload?.event || payload?.body?.event || cb?.event || '';\nconst isConversationClosed = eventType === 'conversation_closed';\n\nconst phoneFromClosed = cb?.contact?.phoneNumber || cb?.contact?.phone || '';\n\nconst shouldSkip = isConversationClosed ? false : (!isFromUser || !hasValidMessage);\n\nconst conversationHref = cb?.contact?.conversationHref || '';\nconst conversationUuid = conversationHref.split('/').pop() || cb?.conversation?.uuid || '';\n\nconst channel = (cb?.channel || cb?.contact?.source || '').toLowerCase();\nconst SUPORTE_REMOTO_UUID = '2a157c948d7b41058cdbcd0e0dc0bd1b';\nconst channelUuid = (cb?.channel_uuid || '').toLowerCase();\nconst isCorrectChannel = !channelUuid || channelUuid === SUPORTE_REMOTO_UUID;\n\n// Detecta se já há um agente humano atribuído diretamente no Callbell\nconst assignedAgentUuid =\n  cb?.contact?.assigned_user?.uuid ||\n  cb?.contact?.assignedUser?.uuid ||\n  cb?.assigned_agent?.uuid ||\n  cb?.conversation?.assigned_agent?.uuid ||\n  null;\n\nreturn [{\n  json: {\n    skip: shouldSkip,\n    isConversationClosed,\n    message,\n    phoneNumber: isConversationClosed ? phoneFromClosed : (cb?.from || ''),\n    contactUuid: cb?.contact?.uuid || '',\n    conversationUuid,\n    channel,\n    channelUuid,\n    isCorrectChannel,\n    assignedAgentUuid,\n    timestamp: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "59b7e923-92bf-49d5-8ad7-f4cb764219b3",
+      "name": "Normalizar Mensagem",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1920, 800]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-skip",
+              "leftValue": "={{ $json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5c1c9dcc-aa3c-46b8-80b6-77829ea0dd53",
+      "name": "Deve pular?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1680, 800]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "cond-encerramento",
+              "leftValue": "={{ $json.isConversationClosed }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b9b23bed-c53c-4352-8b0b-ec7c3df131f4",
+      "name": "É Encerramento?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [-1440, 800]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/conversations?phone_number=eq.{{ $json.phoneNumber }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"agent_ativo\": false, \"conversation_stage\": \"novo\" }",
+        "options": {}
+      },
+      "id": "0ed4557a-9eb7-440f-a888-4e0a01faad04",
+      "name": "Resetar Agente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-1200, 464],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "f059e421-9241-4cbc-b062-9bac47a3d4b1",
+      "name": "Responder 200 (ignorar)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [-1440, 1024]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/callbell_events",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel_uuid: $json.channel, phone_number: $json.phoneNumber, contact_uuid: $json.contactUuid, conversation_uuid: $json.conversationUuid, message: $json.message, created_at: $json.timestamp }) }}",
+        "options": {}
+      },
+      "id": "5666880c-a5f4-4700-9ae1-4ea74e8391e1",
+      "name": "Registrar Evento",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-1440, 448],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-channel",
+              "leftValue": "={{ $('Normalizar Mensagem').first().json.channel }}",
+              "rightValue": "whatsapp",
+              "operator": { "type": "string", "operation": "equals" }
+            },
+            {
+              "id": "cond-channel-uuid",
+              "leftValue": "={{ $('Normalizar Mensagem').first().json.isCorrectChannel }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "12efc629-a003-414f-9926-cf1cb3bbf666",
+      "name": "Filtrar Canal",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1200, 800]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "d853386d-e784-49fe-8cb6-b605dfc80efa",
+      "name": "Responder 200 (canal ignorado)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [-960, 1024]
+    },
+    {
+      "parameters": {
+        "url": "https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/conversations",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "phone_number",
+              "value": "=eq.{{ $('Normalizar Mensagem').first().json.phoneNumber }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b6987cee-335f-45d2-b240-178aa729f6a5",
+      "name": "Buscar Histórico",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-960, 800],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const historyRaw = $json;\nlet agentAtivoSupabase = false;\nlet conversationStage = 'novo';\n\nif (Array.isArray(historyRaw)) {\n  agentAtivoSupabase = historyRaw[0]?.agent_ativo === true;\n  conversationStage = historyRaw[0]?.conversation_stage || 'novo';\n} else {\n  agentAtivoSupabase = historyRaw?.agent_ativo === true;\n  conversationStage = historyRaw?.conversation_stage || 'novo';\n}\n\nconst dados = $('Normalizar Mensagem').first().json;\n\n// agentAtivo = true se Supabase diz OU se o Callbell já tem um agente atribuído\nconst agentAtivo = agentAtivoSupabase || !!dados.assignedAgentUuid;\n\nreturn [{ json: { ...dados, agentAtivo, conversationStage } }];"
+      },
+      "id": "0259202e-5f28-4513-9078-e7692dfc4125",
+      "name": "Verificar Agente",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-720, 800]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-agent",
+              "leftValue": "={{ $json.agentAtivo }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fc25d8d9-99c0-4cba-a7c8-e817b0c40276",
+      "name": "Agente Humano Ativo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-480, 800]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"ok\": true }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "61582a72-3b1a-4db4-aa6d-0ed744a6124d",
+      "name": "Responder 200 (agente humano)",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [-240, 1024]
+    },
+    {
+      "parameters": {
+        "jsCode": "const dados = $json;\nconst msg = dados.message.toLowerCase();\nconst keywords = ['atendente', 'falar com humano', 'falar com pessoa', 'suporte humano', 'quero atendente', 'falar com alguem', 'falar com alguém', 'quero falar com'];\nconst wantsHuman = keywords.some(kw => msg.includes(kw));\nreturn [{ json: { ...dados, wantsHuman } }];"
+      },
+      "id": "276d0fc3-0751-44ad-a562-8801415c683e",
+      "name": "Detectar Transferência",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-240, 800]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cond-human",
+              "leftValue": "={{ $json.wantsHuman }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2bb75883-b593-479f-8dde-7fc1c4c782f8",
+      "name": "Quer falar com atendente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [0, 800]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/conversations?on_conflict=phone_number",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates,return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone_number: $('Normalizar Mensagem').first().json.phoneNumber, agent_ativo: true, conversation_stage: 'ativo' }) }}",
+        "options": {}
+      },
+      "id": "990bef5d-7d70-4cbf-b29e-cf9ab0062d57",
+      "name": "Ativar Agente Humano",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [240, 608],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const dados = $('Normalizar Mensagem').first().json;\nconst conversationUuid = dados.conversationUuid;\n\nconst teams = {\n  'plotter': '75d477993901465f88340fe683bbfee6',\n  'recorte': '75d477993901465f88340fe683bbfee6',\n  'laser': '7bffee0189e646c5814b5b1249944ef4',\n  'fibra': '7bffee0189e646c5814b5b1249944ef4',\n  'laminadora': 'b9b83d15596644c6b906dfe542839878',\n  'laminad': 'b9b83d15596644c6b906dfe542839878',\n  'guilhotina': '95a344c4103147d9a54991771f9e2268',\n  'impressora': '6211581bba3143248ce8162ff0585a38',\n  'mesa de corte': '77b760003f0f498e84cb9d4d5c57192d',\n  'encadernadora': '7c7949561f67482b872b0852f51854e8',\n  'serrilha': 'dd1186421ca94368b61777ab7f41dcec',\n  'vincadeira': 'dd1186421ca94368b61777ab7f41dcec',\n};\n\nlet teamUuid = '7bffee0189e646c5814b5b1249944ef4'; // default: Laser\n\ntry {\n  const history = $('Buscar Histórico').all();\n  const allText = history.map(h => (h.json?.messages || []).map(m => m.content || '').join(' ')).join(' ').toLowerCase();\n  const currentMsg = (dados.message || '').toLowerCase();\n  const fullText = allText + ' ' + currentMsg;\n\n  for (const [kw, uuid] of Object.entries(teams)) {\n    if (fullText.includes(kw)) {\n      teamUuid = uuid;\n      break;\n    }\n  }\n} catch(e) {}\n\nreturn [{ json: { ...dados, teamUuid, conversationUuid } }];"
+      },
+      "id": "d875f51f-02da-454b-adc4-98616c19b7ec",
+      "name": "Detectar Equipe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 608]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.callbell.eu/v1/contacts/{{ $json.contactUuid }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.CALLBELL_API_TOKEN}}"
+            },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ team_uuid: $json.teamUuid }) }}",
+        "options": {}
+      },
+      "id": "d0c25746-4798-4020-ad2b-573f885c80e1",
+      "name": "Atribuir ao Time",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [720, 608],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const phoneNumber = $('Normalizar Mensagem').first().json.phoneNumber;\nconst toNumber = phoneNumber.startsWith('+') ? phoneNumber : '+' + phoneNumber;\nconst responseText = 'Entendido! Estou transferindo seu atendimento para um de nossos técnicos especializados. Por favor, aguarde — há uma fila de espera e o atendimento será agendado assim que um técnico estiver disponível. Em breve entraremos em contato.';\nreturn [{ json: { toNumber, responseText } }];"
+      },
+      "id": "5510abec-e933-4ea5-99a2-e75af30650ce",
+      "name": "Notificar Transferência",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 608]
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = ($json.message || '').trim();\n\nconst videoPatterns = [\n  /preciso de um v[íi]deo (para|de|sobre)\\s*/i,\n  /me (envia|manda|passa) (um )?v[íi]deo (de|sobre|para)?\\s*/i,\n  /tem (um )?v[íi]deo (de|sobre|para)?\\s*/i,\n  /v[íi]deo tutorial (de|sobre|para)?\\s*/i,\n  /quero (ver )?(um )?v[íi]deo (de|sobre|para)?\\s*/i,\n  /pode me (enviar|mandar) (um )?v[íi]deo\\s*(de|sobre|para)?\\s*/i,\n  /^v[íi]deo$/i,\n];\n\nlet embeddingQuery = msg;\nfor (const pattern of videoPatterns) {\n  embeddingQuery = embeddingQuery.replace(pattern, '').trim();\n}\n\nembeddingQuery = embeddingQuery.replace(/^(da|do|das|dos|de|sobre|para|com|em|no|na)\\s+/i, '').trim();\n\nembeddingQuery = embeddingQuery\n  .replace(/\\s+(ela|ele|o equipamento|a máquina)\\s+(vem|tem|inclui|acompanha|possui|traz)\\s*$/i, '')\n  .trim();\n\nembeddingQuery = embeddingQuery.replace(/^(ol[aá]|oi|bom dia|boa tarde|boa noite)\\s*[,!.]?\\s*/i, '').trim();\n\nif (embeddingQuery.length < 5) embeddingQuery = msg;\n\nreturn [{ json: { ...$json, embeddingQuery } }];"
+      },
+      "id": "549b1abb-d8e1-46d6-a891-a3ae898ab55b",
+      "name": "Preparar Query",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 1008]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.voyageai.com/v1/embeddings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.VOYAGE_API_KEY}}"
+            },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"voyage-3\",\n  \"input\": [{{ JSON.stringify( (($('Buscar Histórico').first().json[0]?.messages || $('Buscar Histórico').first().json?.messages || []).filter(m => m.role === 'user' && m.content && m.content.trim().length > 10).slice(-2).map(m => m.content).concat([$json.embeddingQuery]).join(' ')) ) }}],\n  \"input_type\": \"query\"\n}",
+        "options": {}
+      },
+      "id": "4018c76f-4d7c-4598-916d-7e370b708ef4",
+      "name": "Embedding Pergunta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [240, 800]
+    },
+    {
+      "parameters": {
+        "jsCode": "const embedding = $json.data[0].embedding;\nconst vectorStr = '[' + embedding.map(v => parseFloat(v.toFixed(8))).join(',') + ']';\nreturn [{ json: { vectorStr } }];"
+      },
+      "id": "67ebca57-a669-4f11-9c93-99c47cf82fb5",
+      "name": "Formatar Vetor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 800]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/rpc/match_documents",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query_embedding\": \"{{ $json.vectorStr }}\",\n  \"match_threshold\": 0.2,\n  \"match_count\": 4\n}",
+        "options": {}
+      },
+      "id": "38f9abe1-39db-4c05-b46e-447fc81e9215",
+      "name": "Busca Vetorial",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [720, 800],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const chunks = $input.all();\nconst message = ($('Preparar Query').first().json.message || $('Normalizar Mensagem').first().json.message || '').toLowerCase();\n\nconst vectorSlugs = chunks\n  .map(c => c.json?.metadata?.slug || c.json?.metadata?.source || '')\n  .filter(Boolean)\n  .map(s => s.replace(/\\.txt$/i, ''));\n\nconst KEYWORD_SLUGS = [\n  { keywords: ['eixo rotativo', 'ferramenta rotativa', 'rotativo', 'rotativa'], slug: 'fibra-laser-acessorios' },\n  { keywords: ['foco', 'focal', 'altura do foco', 'distância focal', 'distancia focal'], slug: 'fibra-laser-distancia-focal' },\n  { keywords: ['instalação', 'instalacao', 'montagem', 'alinhamento', 'feixes de luz'], slug: 'fibra-laser-instalacao' },\n  { keywords: ['ezcad', 'software', 'escala', 'gravação', 'gravacao'], slug: 'fibra-laser-software-ezcad' },\n  { keywords: ['manutenção', 'manutencao', 'lente', 'troca da lente'], slug: 'fibra-laser-manutencao' },\n];\n\nconst keywordSlugs = KEYWORD_SLUGS\n  .filter(entry => entry.keywords.some(kw => message.includes(kw)))\n  .map(entry => entry.slug);\n\nconst unique = [...new Set([...vectorSlugs, ...keywordSlugs])].filter(Boolean);\nconst slugList = unique.length > 0 ? unique.join(',') : '__none__';\nreturn [{ json: { slugList } }];"
+      },
+      "id": "3ef286f7-bba5-4545-b717-118dd96d5e8a",
+      "name": "Extrair Slugs",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 960]
+    },
+    {
+      "parameters": {
+        "url": "=https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/chunk_videos?chunk_slug=in.({{ $json.slugList }})",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5acb849c-e954-4e5a-a36a-b11a76ac9912",
+      "name": "Buscar Vídeos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1200, 960],
+      "alwaysOutputData": true,
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const trechos = $('Busca Vetorial').all().map(i => i.json);\nconst pergunta = $('Preparar Query').first().json.message || $('Normalizar Mensagem').first().json.message;\nconst phoneNumber = $('Normalizar Mensagem').first().json.phoneNumber;\n\nconst historyRaw = $('Buscar Histórico').first()?.json;\nconst historyRow = Array.isArray(historyRaw) ? historyRaw[0] : historyRaw;\nconst historyMessages = Array.isArray(historyRow?.messages) ? historyRow.messages : [];\n\nconst recentHistory = historyMessages.slice(-6);\nconst historyText = recentHistory.length > 0\n  ? recentHistory.map(m => `${m.role === 'user' ? 'Usuário' : 'Assistente'}: ${m.content.replace(/[\\r\\n\\t]+/g, ' ').trim()}`).join('\\n')\n  : '';\n\nconst contexto = trechos.filter(t => t.content).length > 0\n  ? trechos.filter(t => t.content).map((t, i) => `[${i + 1}] ${t.content.replace(/[\\r\\n\\t]+/g, ' ').trim()}`).join(' | ')\n  : '';\n\nconst slugListRaw = $('Extrair Slugs').first()?.json?.slugList || '';\nconst slugPriority = slugListRaw.split(',').filter(Boolean);\nconst allVideoItems = $('Buscar Vídeos').all().map(v => v.json).filter(v => v && v.youtube_url);\nconst videoItems = allVideoItems\n  .sort((a, b) => {\n    const posA = slugPriority.indexOf(a.chunk_slug);\n    const posB = slugPriority.indexOf(b.chunk_slug);\n    return (posA === -1 ? 999 : posA) - (posB === -1 ? 999 : posB);\n  })\n  .slice(0, 4);\nconst videosTexto = videoItems.length > 0\n  ? videoItems.map(v => `- ${v.video_title || 'Vídeo'}: ${v.youtube_url}`).join('\\n')\n  : '';\n\nconst partes = [];\nif (historyText) partes.push('Histórico:\\n' + historyText);\nif (contexto) partes.push('Contexto:\\n' + contexto);\nif (videosTexto) partes.push('Vídeos disponíveis sobre o assunto:\\n' + videosTexto);\npartes.push('Pergunta: ' + pergunta);\n\nconst userContent = partes.join('\\n\\n');\n\nconst userContentSafe = userContent\n  .replace(/\\\\/g, '\\\\\\\\')\n  .replace(/\"/g, '\\\\\"')\n  .replace(/\\n/g, '\\\\n')\n  .replace(/\\r/g, '\\\\r')\n  .replace(/\\t/g, '\\\\t')\n  .replace(/[\\x00-\\x09\\x0b\\x0c\\x0e-\\x1f\\x7f]/g, '');\n\nreturn [{ json: { pergunta: pergunta.trim(), userContent: userContentSafe, phoneNumber } }];"
+      },
+      "id": "61faf659-faf7-4f61-a52e-9c68499afec2",
+      "name": "Montar contexto",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [960, 800]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.OPENAI_API_KEY}}"
+            },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"gpt-4o-mini\",\n  \"max_tokens\": 1024,\n  \"temperature\": 0.3,\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você é o Técnico Virtual da Bannerjet, assistente de suporte técnico via WhatsApp.\\n\\nRegras:\\n1. Se a mensagem for EXCLUSIVAMENTE uma saudação curtíssima (ex.: 'oi', 'olá', 'bom dia', 'boa tarde', 'boa noite', 'tudo bem') sem NENHUMA pergunta ou pedido junto, responda apenas: 'Olá! Como posso te ajudar?' — Se a mensagem contiver uma saudação E uma dúvida ou pedido junto (ex.: 'Oi, como faço X?'), ignore a saudação e responda à dúvida diretamente.\\n2. Use o campo Histórico para manter o contexto da conversa e não repetir perguntas já respondidas.\\n3. Se houver contexto da base de conhecimento, responda com base nele.\\n4. Só peça esclarecimento se for estritamente necessário. Se o contexto já cobre a dúvida, responda diretamente.\\n5. Se a dúvida não existir na base, responda: 'Não encontrei essa informação. Para suporte especializado, entre em contato com nossa equipe técnica.'\\n6. VÍDEOS — regras absolutas:\\n   a. Somente envie links de vídeo se o campo 'Vídeos disponíveis sobre o assunto' estiver presente no contexto desta mensagem.\\n   b. Copie o URL EXATAMENTE como aparece no campo, sem modificar nenhum caractere.\\n   c. Cole o URL como texto puro (ex: https://youtu.be/xxx). NUNCA use formato Markdown [texto](url) — não funciona no WhatsApp.\\n   d. Formato correto: *Título do vídeo:* https://youtu.be/xxx\\n   e. Se o campo 'Vídeos disponíveis' NÃO estiver no contexto, diga: 'Não tenho um vídeo disponível sobre esse assunto no momento.' JAMAIS invente ou escreva qualquer URL.\\n   f. Envie no máximo 2 vídeos por mensagem — escolha os mais relevantes para a dúvida específica.\\n7. Somente quando o cliente pedir explicitamente ajuda com instalação ou configuração de um equipamento, envie *um passo por mensagem*. Inclua junto com o passo o link de vídeo do campo 'Vídeos disponíveis sobre o assunto', se houver. Após cada passo, pergunte se o cliente concluiu e se está pronto para continuar. Só envie o próximo passo após confirmação.\\n\\nFormatação para WhatsApp:\\n- Nunca use ### ou ## para títulos.\\n- Use *texto* para negrito.\\n- Separe cada passo em uma linha própria com linha em branco entre eles.\\n- Mantenha respostas objetivas e bem espaçadas.\\n- NUNCA use formato Markdown [texto](url) para links.\\n\\nNunca invente informações. Seja direto e objetivo.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"={{ $json.userContent }}\"\n    }\n  ]\n}",
+        "options": { "timeout": 30000 }
+      },
+      "id": "8cfa3883-25c4-4093-98f3-d638b115f610",
+      "name": "GPT-4o-mini",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1200, 800]
+    },
+    {
+      "parameters": {
+        "jsCode": "const phoneNumber = $('Normalizar Mensagem').first().json.phoneNumber;\nconst pergunta = $('Preparar Query').first().json.message || $('Normalizar Mensagem').first().json.message;\nconst resposta = $json.choices[0].message.content;\n\nconst historyRaw = $('Buscar Histórico').first().json;\nconst historyRow = Array.isArray(historyRaw) ? historyRaw[0] : historyRaw;\nconst existingMessages = Array.isArray(historyRow?.messages) ? historyRow.messages : [];\n\nconst updatedMessages = [\n  ...existingMessages,\n  { role: 'user', content: pergunta },\n  { role: 'assistant', content: resposta.replace(/[\\r\\n\\t]+/g, ' ').trim() }\n];\n\nconst trimmedMessages = updatedMessages.slice(-10);\n\nreturn [{\n  json: {\n    phone_number: phoneNumber,\n    messages: trimmedMessages,\n    updated_at: new Date().toISOString(),\n    gptResponse: resposta\n  }\n}];"
+      },
+      "id": "f38fd5c6-b8d1-4a61-b30b-c5e59adc32e0",
+      "name": "Preparar histórico",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1440, 800]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://xfajhckpdzwoarijyywk.supabase.co/rest/v1/conversations?on_conflict=phone_number",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates,return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ phone_number: $json.phone_number, messages: $json.messages, updated_at: $json.updated_at }) }}",
+        "options": {}
+      },
+      "id": "8ecc0793-c34a-4fef-af74-4a9d7d74fe3f",
+      "name": "Salvar histórico",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [1680, 800]
+    },
+    {
+      "parameters": {
+        "jsCode": "const phoneNumber = $('Normalizar Mensagem').first().json.phoneNumber;\nconst rawText = $('Preparar histórico').first().json.gptResponse;\nconst text = JSON.stringify(rawText.trim()).slice(1, -1);\nconst toNumber = phoneNumber.startsWith('+') ? phoneNumber : '+' + phoneNumber;\nreturn [{ json: { toNumber, responseText: text } }];"
+      },
+      "id": "0504dd44-7005-495d-a126-13f63ea758fb",
+      "name": "Preparar Envio Callbell",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1920, 800]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.callbell.eu/v1/messages/send",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.CALLBELL_API_TOKEN}}"
+            },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"to\": \"{{ $json.toNumber }}\",\n  \"from\": \"whatsapp\",\n  \"type\": \"text\",\n  \"content\": {\n    \"text\": \"{{ $json.responseText }}\"\n  },\n  \"channel_uuid\": \"2a157c948d7b41058cdbcd0e0dc0bd1b\"\n}",
+        "options": {}
+      },
+      "id": "f0bb21a0-5745-4e52-886e-de786e497ef3",
+      "name": "Enviar via Callbell",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [2160, 800]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "{ \"status\": \"ok\" }",
+        "options": {}
+      },
+      "id": "489ad6ed-62ef-470d-8d3c-a6cc4f6ab281",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [2400, 800]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Normalizar Mensagem", "type": "main", "index": 0 }]]
+    },
+    "Normalizar Mensagem": {
+      "main": [[{ "node": "Deve pular?", "type": "main", "index": 0 }]]
+    },
+    "Deve pular?": {
+      "main": [
+        [{ "node": "É Encerramento?", "type": "main", "index": 0 }],
+        [{ "node": "Responder 200 (ignorar)", "type": "main", "index": 0 }]
+      ]
+    },
+    "É Encerramento?": {
+      "main": [
+        [{ "node": "Resetar Agente", "type": "main", "index": 0 }],
+        [{ "node": "Registrar Evento", "type": "main", "index": 0 }]
+      ]
+    },
+    "Resetar Agente": {
+      "main": [[{ "node": "Responder 200 (ignorar)", "type": "main", "index": 0 }]]
+    },
+    "Registrar Evento": {
+      "main": [[{ "node": "Filtrar Canal", "type": "main", "index": 0 }]]
+    },
+    "Filtrar Canal": {
+      "main": [
+        [{ "node": "Buscar Histórico", "type": "main", "index": 0 }],
+        [{ "node": "Responder 200 (canal ignorado)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Buscar Histórico": {
+      "main": [[{ "node": "Verificar Agente", "type": "main", "index": 0 }]]
+    },
+    "Verificar Agente": {
+      "main": [[{ "node": "Agente Humano Ativo?", "type": "main", "index": 0 }]]
+    },
+    "Agente Humano Ativo?": {
+      "main": [
+        [{ "node": "Responder 200 (agente humano)", "type": "main", "index": 0 }],
+        [{ "node": "Detectar Transferência", "type": "main", "index": 0 }]
+      ]
+    },
+    "Detectar Transferência": {
+      "main": [[{ "node": "Quer falar com atendente?", "type": "main", "index": 0 }]]
+    },
+    "Quer falar com atendente?": {
+      "main": [
+        [{ "node": "Ativar Agente Humano", "type": "main", "index": 0 }],
+        [{ "node": "Preparar Query", "type": "main", "index": 0 }]
+      ]
+    },
+    "Ativar Agente Humano": {
+      "main": [[{ "node": "Detectar Equipe", "type": "main", "index": 0 }]]
+    },
+    "Detectar Equipe": {
+      "main": [[{ "node": "Atribuir ao Time", "type": "main", "index": 0 }]]
+    },
+    "Atribuir ao Time": {
+      "main": [[{ "node": "Notificar Transferência", "type": "main", "index": 0 }]]
+    },
+    "Notificar Transferência": {
+      "main": [[{ "node": "Enviar via Callbell", "type": "main", "index": 0 }]]
+    },
+    "Preparar Query": {
+      "main": [[{ "node": "Embedding Pergunta", "type": "main", "index": 0 }]]
+    },
+    "Embedding Pergunta": {
+      "main": [[{ "node": "Formatar Vetor", "type": "main", "index": 0 }]]
+    },
+    "Formatar Vetor": {
+      "main": [[{ "node": "Busca Vetorial", "type": "main", "index": 0 }]]
+    },
+    "Busca Vetorial": {
+      "main": [[{ "node": "Extrair Slugs", "type": "main", "index": 0 }]]
+    },
+    "Extrair Slugs": {
+      "main": [[{ "node": "Buscar Vídeos", "type": "main", "index": 0 }]]
+    },
+    "Buscar Vídeos": {
+      "main": [[{ "node": "Montar contexto", "type": "main", "index": 0 }]]
+    },
+    "Montar contexto": {
+      "main": [[{ "node": "GPT-4o-mini", "type": "main", "index": 0 }]]
+    },
+    "GPT-4o-mini": {
+      "main": [[{ "node": "Preparar histórico", "type": "main", "index": 0 }]]
+    },
+    "Preparar histórico": {
+      "main": [[{ "node": "Salvar histórico", "type": "main", "index": 0 }]]
+    },
+    "Salvar histórico": {
+      "main": [[{ "node": "Preparar Envio Callbell", "type": "main", "index": 0 }]]
+    },
+    "Preparar Envio Callbell": {
+      "main": [[{ "node": "Enviar via Callbell", "type": "main", "index": 0 }]]
+    },
+    "Enviar via Callbell": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "679795f2-4b8f-422a-9f3b-a63e5bb259b8",
+  "meta": {
+    "instanceId": "6e571d91e1c989d1a8199468c0b7c65264d1c779325e3c4af1d4b0d79ef79b00"
+  },
+  "id": "B6MBapSgi0aFyjkL",
+  "tags": []
+}

@@ -1,0 +1,267 @@
+{
+  "name": "Fluxo 4 - Cobrar Finalização de Conversa",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "cobrar-finalizacao",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "f4-node-1",
+      "name": "Webhook Cobrar Finalizacao",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "cobrar-finalizacao-fluxo4"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\n\nconst conversation_id = body?.conversation_id ?? null;\nconst internal_conv_id = body?.internal_conv_id ?? null;\nconst summary = body?.summary ?? 'Problema identificado como resolvido pelo supervisor virtual';\n\nif (!conversation_id || !internal_conv_id) {\n  throw new Error('conversation_id ou internal_conv_id ausentes no payload');\n}\n\nreturn [{\n  json: {\n    conversation_id,\n    internal_conv_id,\n    summary,\n    triggered_at: new Date().toISOString()\n  }\n}];"
+      },
+      "id": "f4-node-1b",
+      "name": "Extrair Dados Webhook",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "minutes"
+      },
+      "id": "f4-node-2",
+      "name": "Aguardar 30 Minutos",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [690, 300],
+      "webhookId": "wait-fluxo4"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?id=eq.{{$('Extrair Dados Webhook').first().json.internal_conv_id}}&select=id,callbell_conversation_id,status,agent_id,agent_name,contact_name,urgency_level",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f4-node-3",
+      "name": "GET Status Atual Conversa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const result = $input.first().json;\nconst prevData = $('Extrair Dados Webhook').first().json;\n\nlet conv = null;\nif (Array.isArray(result) && result.length > 0) {\n  conv = result[0];\n} else if (result?.id) {\n  conv = result;\n}\n\nif (!conv) {\n  throw new Error('Conversa não encontrada no Supabase: ' + prevData.internal_conv_id);\n}\n\nconst isStillOpen = conv.status === 'open';\n\nreturn [{\n  json: {\n    ...prevData,\n    db_status: conv.status,\n    callbell_conversation_id: conv.callbell_conversation_id,\n    agent_id: conv.agent_id,\n    agent_name: conv.agent_name,\n    contact_name: conv.contact_name,\n    urgency_level: conv.urgency_level,\n    is_still_open: isStillOpen\n  }\n}];"
+      },
+      "id": "f4-node-3b",
+      "name": "Processar Status Retornado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-open",
+              "leftValue": "={{$json.is_still_open}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "f4-node-4",
+      "name": "IF Ainda Esta Aberta",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1350, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst notaTexto = `🔔 SUPERVISOR VIRTUAL - COBRANÇA DE FINALIZAÇÃO\n\nOlá, ${data.agent_name}!\n\nIdentifiquei que a conversa com ${data.contact_name} foi marcada como resolvida pelo sistema há mais de 30 minutos, mas ainda está com status ABERTA no Callbell.\n\nResumo do atendimento:\n${data.summary}\n\nPor favor, finalize esta conversa no sistema para manter nossos indicadores atualizados.\n\nObrigado,\nSupervisor Técnico Virtual`;\n\nreturn [{\n  json: {\n    ...data,\n    notaTexto\n  }\n}];"
+      },
+      "id": "f4-node-5",
+      "name": "Gerar Texto Nota Cobranca",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1570, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.callbell.eu/v1/contacts/{{$json.callbell_conversation_id}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{$env.CALLBELL_API_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"system\",\n  \"type\": \"note\",\n  \"content\": \"{{$json.notaTexto}}\"\n}",
+        "options": {}
+      },
+      "id": "f4-node-6",
+      "name": "POST Nota Callbell Finalizacao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1790, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/notes_log",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Gerar Texto Nota Cobranca').first().json.internal_conv_id}}\",\n  \"content\": \"{{$('Gerar Texto Nota Cobranca').first().json.notaTexto}}\",\n  \"created_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f4-node-7",
+      "name": "Insert notes_log Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2010, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Gerar Texto Nota Cobranca').first().json.internal_conv_id}}\",\n  \"alert_type\": \"not_closed\",\n  \"description\": \"Agente {{$('Gerar Texto Nota Cobranca').first().json.agent_name}} não fechou a conversa após problema resolvido. Nota de cobrança enviada.\",\n  \"is_active\": true,\n  \"created_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f4-node-8",
+      "name": "Insert Alert not_closed Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2230, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"ok\", \"action\": \"nota_enviada\" }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "f4-node-9",
+      "name": "Respond OK Nota Enviada",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2450, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"status\": \"ok\", \"action\": \"nenhuma_acao_conversa_fechada\" }",
+        "options": { "responseCode": 200 }
+      },
+      "id": "f4-node-10",
+      "name": "Respond OK Sem Acao",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1570, 450]
+    }
+  ],
+  "connections": {
+    "Webhook Cobrar Finalizacao": {
+      "main": [
+        [{ "node": "Extrair Dados Webhook", "type": "main", "index": 0 }]
+      ]
+    },
+    "Extrair Dados Webhook": {
+      "main": [
+        [{ "node": "Aguardar 30 Minutos", "type": "main", "index": 0 }]
+      ]
+    },
+    "Aguardar 30 Minutos": {
+      "main": [
+        [{ "node": "GET Status Atual Conversa", "type": "main", "index": 0 }]
+      ]
+    },
+    "GET Status Atual Conversa": {
+      "main": [
+        [{ "node": "Processar Status Retornado", "type": "main", "index": 0 }]
+      ]
+    },
+    "Processar Status Retornado": {
+      "main": [
+        [{ "node": "IF Ainda Esta Aberta", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Ainda Esta Aberta": {
+      "main": [
+        [{ "node": "Gerar Texto Nota Cobranca", "type": "main", "index": 0 }],
+        [{ "node": "Respond OK Sem Acao", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gerar Texto Nota Cobranca": {
+      "main": [
+        [{ "node": "POST Nota Callbell Finalizacao", "type": "main", "index": 0 }]
+      ]
+    },
+    "POST Nota Callbell Finalizacao": {
+      "main": [
+        [{ "node": "Insert notes_log Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "Insert notes_log Supabase": {
+      "main": [
+        [{ "node": "Insert Alert not_closed Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "Insert Alert not_closed Supabase": {
+      "main": [
+        [{ "node": "Respond OK Nota Enviada", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "fluxo-4-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "fluxo-4-cobrar-finalizacao",
+  "tags": ["supervisor-tecnico"]
+}

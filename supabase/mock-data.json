@@ -1,0 +1,338 @@
+{
+  "_comment": "Dados mock para desenvolvimento do dashboard — Supervisor Técnico Virtual",
+  "_generated_at": "2026-06-01T00:00:00-03:00",
+
+  "conversations": [
+    {
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "callbell_conversation_id": "cb_conv_001",
+      "contact_name": "Marcos Antônio Ferreira",
+      "contact_phone": "+5511987654321",
+      "agent_id": "agent_42",
+      "agent_name": "Juliana Costa",
+      "status": "open",
+      "urgency_level": "red",
+      "created_at": "2026-06-01T08:15:00-03:00",
+      "updated_at": "2026-06-01T11:40:00-03:00",
+      "closed_at": null,
+      "_scenario": "Cliente ameaçando processo judicial por produto com defeito"
+    },
+    {
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "callbell_conversation_id": "cb_conv_002",
+      "contact_name": "Fernanda Lima Souza",
+      "contact_phone": "+5521976543210",
+      "agent_id": "agent_17",
+      "agent_name": "Roberto Mendes",
+      "status": "open",
+      "urgency_level": "yellow",
+      "created_at": "2026-06-01T09:00:00-03:00",
+      "updated_at": "2026-06-01T10:55:00-03:00",
+      "closed_at": null,
+      "_scenario": "Cliente solicitando devolução e reembolso do pedido"
+    },
+    {
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "callbell_conversation_id": "cb_conv_003",
+      "contact_name": "Carlos Eduardo Pinto",
+      "contact_phone": "+5531965432109",
+      "agent_id": "agent_08",
+      "agent_name": "Aline Rodrigues",
+      "status": "open",
+      "urgency_level": "yellow",
+      "created_at": "2026-05-31T16:30:00-03:00",
+      "updated_at": "2026-06-01T08:00:00-03:00",
+      "closed_at": null,
+      "_scenario": "Atendimento aberto há mais de 15 horas sem resposta do agente"
+    },
+    {
+      "id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "callbell_conversation_id": "cb_conv_004",
+      "contact_name": "Ana Paula Nascimento",
+      "contact_phone": "+5541954321098",
+      "agent_id": "agent_42",
+      "agent_name": "Juliana Costa",
+      "status": "resolved",
+      "urgency_level": "green",
+      "created_at": "2026-06-01T07:45:00-03:00",
+      "updated_at": "2026-06-01T09:30:00-03:00",
+      "closed_at": null,
+      "_scenario": "Dúvida sobre prazo de entrega resolvida com sucesso"
+    },
+    {
+      "id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "callbell_conversation_id": "cb_conv_005",
+      "contact_name": "Ricardo Gomes Alves",
+      "contact_phone": "+5561943210987",
+      "agent_id": "agent_17",
+      "agent_name": "Roberto Mendes",
+      "status": "closed",
+      "urgency_level": "green",
+      "created_at": "2026-05-31T14:00:00-03:00",
+      "updated_at": "2026-05-31T15:20:00-03:00",
+      "closed_at": "2026-05-31T15:20:00-03:00",
+      "_scenario": "Troca de produto concluída sem problemas"
+    }
+  ],
+
+  "messages": [
+    {
+      "id": "m0000001-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "sender_type": "contact",
+      "content": "Olá, comprei um produto há 3 semanas e ele veio com defeito. Já tentei resolver isso várias vezes e ninguém me ajuda.",
+      "sent_at": "2026-06-01T08:15:00-03:00",
+      "created_at": "2026-06-01T08:15:10-03:00"
+    },
+    {
+      "id": "m0000001-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "sender_type": "agent",
+      "content": "Olá Marcos, tudo bem? Pode me passar o número do pedido para eu verificar?",
+      "sent_at": "2026-06-01T08:30:00-03:00",
+      "created_at": "2026-06-01T08:30:05-03:00"
+    },
+    {
+      "id": "m0000001-0003-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "sender_type": "contact",
+      "content": "Pedido #78432. Isso é um absurdo! Já liguei 4 vezes. Vou acionar o Procon e entrar com processo judicial se não resolverem hoje.",
+      "sent_at": "2026-06-01T09:10:00-03:00",
+      "created_at": "2026-06-01T09:10:12-03:00"
+    },
+    {
+      "id": "m0000001-0004-4000-8000-000000000004",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "sender_type": "contact",
+      "content": "Meu advogado já está ciente do caso. Estou gravando tudo.",
+      "sent_at": "2026-06-01T11:40:00-03:00",
+      "created_at": "2026-06-01T11:40:08-03:00"
+    },
+    {
+      "id": "m0000002-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "sender_type": "contact",
+      "content": "Boa tarde! Preciso fazer a devolução do meu pedido #65210. O produto não era o que eu esperava.",
+      "sent_at": "2026-06-01T09:00:00-03:00",
+      "created_at": "2026-06-01T09:00:05-03:00"
+    },
+    {
+      "id": "m0000002-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "sender_type": "agent",
+      "content": "Olá Fernanda! Claro, vou verificar o pedido e ver as opções de devolução disponíveis para você.",
+      "sent_at": "2026-06-01T09:15:00-03:00",
+      "created_at": "2026-06-01T09:15:04-03:00"
+    },
+    {
+      "id": "m0000002-0003-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "sender_type": "contact",
+      "content": "Quero o reembolso completo no cartão. Se não conseguirem, vou cancelar minha conta e registrar reclamação no Reclame Aqui.",
+      "sent_at": "2026-06-01T10:55:00-03:00",
+      "created_at": "2026-06-01T10:55:09-03:00"
+    },
+    {
+      "id": "m0000003-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "sender_type": "contact",
+      "content": "Boa tarde, quero saber o status do meu pedido #54321 que deveria ter chegado ontem.",
+      "sent_at": "2026-05-31T16:30:00-03:00",
+      "created_at": "2026-05-31T16:30:07-03:00"
+    },
+    {
+      "id": "m0000003-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "sender_type": "agent",
+      "content": "Olá Carlos, vou verificar o rastreamento do seu pedido agora.",
+      "sent_at": "2026-05-31T16:45:00-03:00",
+      "created_at": "2026-05-31T16:45:03-03:00"
+    },
+    {
+      "id": "m0000003-0003-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "sender_type": "contact",
+      "content": "Continua aguardando? Já faz 15 horas que não me respondem. Isso é um desrespeito.",
+      "sent_at": "2026-06-01T08:00:00-03:00",
+      "created_at": "2026-06-01T08:00:11-03:00"
+    },
+    {
+      "id": "m0000004-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "sender_type": "contact",
+      "content": "Bom dia! Gostaria de saber o prazo estimado de entrega para o CEP 80010-000.",
+      "sent_at": "2026-06-01T07:45:00-03:00",
+      "created_at": "2026-06-01T07:45:06-03:00"
+    },
+    {
+      "id": "m0000004-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "sender_type": "agent",
+      "content": "Bom dia Ana Paula! Para seu CEP o prazo é de 3 a 5 dias úteis após a confirmação do pagamento.",
+      "sent_at": "2026-06-01T08:00:00-03:00",
+      "created_at": "2026-06-01T08:00:05-03:00"
+    },
+    {
+      "id": "m0000004-0003-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "sender_type": "contact",
+      "content": "Perfeito, muito obrigada pela informação!",
+      "sent_at": "2026-06-01T09:30:00-03:00",
+      "created_at": "2026-06-01T09:30:04-03:00"
+    },
+    {
+      "id": "m0000005-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "sender_type": "contact",
+      "content": "Quero trocar o produto que comprei pelo modelo maior. É possível?",
+      "sent_at": "2026-05-31T14:00:00-03:00",
+      "created_at": "2026-05-31T14:00:08-03:00"
+    },
+    {
+      "id": "m0000005-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "sender_type": "agent",
+      "content": "Olá Ricardo! Sim, dentro do prazo de troca. Vou iniciar o processo agora mesmo.",
+      "sent_at": "2026-05-31T14:10:00-03:00",
+      "created_at": "2026-05-31T14:10:06-03:00"
+    },
+    {
+      "id": "m0000005-0003-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "sender_type": "contact",
+      "content": "Ótimo! Muito obrigado, foi tudo muito rápido.",
+      "sent_at": "2026-05-31T15:15:00-03:00",
+      "created_at": "2026-05-31T15:15:04-03:00"
+    }
+  ],
+
+  "urgency_status": [
+    {
+      "id": "us000001-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "level": "red",
+      "reason": "Cliente mencionou explicitamente Procon, processo judicial e advogado. Produto com defeito sem resolução há 3 semanas. Tom altamente agressivo.",
+      "detected_at": "2026-06-01T11:41:00-03:00",
+      "created_at": "2026-06-01T11:41:05-03:00"
+    },
+    {
+      "id": "us000002-0001-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "level": "yellow",
+      "reason": "Solicitação de devolução e reembolso com ameaça de registro no Reclame Aqui e cancelamento de conta. Situação controlável mas requer atenção.",
+      "detected_at": "2026-06-01T10:56:00-03:00",
+      "created_at": "2026-06-01T10:56:08-03:00"
+    },
+    {
+      "id": "us000003-0001-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "level": "yellow",
+      "reason": "Atendimento sem resposta do agente há mais de 15 horas. Cliente expressando insatisfação com o tempo de espera.",
+      "detected_at": "2026-06-01T08:01:00-03:00",
+      "created_at": "2026-06-01T08:01:12-03:00"
+    },
+    {
+      "id": "us000004-0001-4000-8000-000000000004",
+      "conversation_id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "level": "green",
+      "reason": "Dúvida simples sobre prazo de entrega respondida com clareza. Cliente satisfeito e sem reclamações.",
+      "detected_at": "2026-06-01T09:31:00-03:00",
+      "created_at": "2026-06-01T09:31:04-03:00"
+    },
+    {
+      "id": "us000005-0001-4000-8000-000000000005",
+      "conversation_id": "a1b2c3d4-0005-4000-8000-000000000005",
+      "level": "green",
+      "reason": "Troca de produto realizada com sucesso dentro do prazo. Cliente satisfeito. Conversa encerrada adequadamente.",
+      "detected_at": "2026-05-31T15:16:00-03:00",
+      "created_at": "2026-05-31T15:16:06-03:00"
+    }
+  ],
+
+  "alerts": [
+    {
+      "id": "al000001-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "alert_type": "legal",
+      "description": "Cliente Marcos Antônio Ferreira (+5511987654321) ameaçou acionar o Procon e entrar com processo judicial. Mencionou ter advogado acompanhando o caso. Escalada imediata necessária.",
+      "is_active": true,
+      "created_at": "2026-06-01T11:41:10-03:00"
+    },
+    {
+      "id": "al000001-0002-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "alert_type": "complaint",
+      "description": "Produto com defeito relatado há 3 semanas sem resolução. 4 tentativas de contato anteriores registradas pelo cliente.",
+      "is_active": true,
+      "created_at": "2026-06-01T11:41:12-03:00"
+    },
+    {
+      "id": "al000002-0001-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "alert_type": "return",
+      "description": "Cliente Fernanda Lima Souza (+5521976543210) solicitou devolução e reembolso integral no cartão. Pedido #65210 em análise pelo agente Roberto Mendes.",
+      "is_active": true,
+      "created_at": "2026-06-01T10:56:15-03:00"
+    },
+    {
+      "id": "al000003-0001-4000-8000-000000000004",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "alert_type": "delay",
+      "description": "Atendimento de Carlos Eduardo Pinto (+5531965432109) aberto há mais de 15 horas sem resposta do agente Aline Rodrigues. SLA crítico ultrapassado.",
+      "is_active": true,
+      "created_at": "2026-06-01T08:01:20-03:00"
+    },
+    {
+      "id": "al000004-0001-4000-8000-000000000005",
+      "conversation_id": "a1b2c3d4-0004-4000-8000-000000000004",
+      "alert_type": "not_closed",
+      "description": "Conversa com Ana Paula Nascimento resolvida mas ainda não foi encerrada formalmente no Callbell. Agente: Juliana Costa.",
+      "is_active": false,
+      "created_at": "2026-06-01T09:32:00-03:00"
+    }
+  ],
+
+  "notes_log": [
+    {
+      "id": "nl000001-0001-4000-8000-000000000001",
+      "conversation_id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "content": "[SUPERVISOR AUTO] URGÊNCIA VERMELHA — Cliente com ameaça jurídica ativa. Notificado supervisor às 11:41. Escalar para gerência imediatamente.",
+      "created_at": "2026-06-01T11:41:30-03:00"
+    },
+    {
+      "id": "nl000002-0001-4000-8000-000000000002",
+      "conversation_id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "content": "[SUPERVISOR AUTO] Solicitação de devolução identificada. Verificar política de reembolso e autorizar devolução conforme Código de Defesa do Consumidor.",
+      "created_at": "2026-06-01T10:56:35-03:00"
+    },
+    {
+      "id": "nl000003-0001-4000-8000-000000000003",
+      "conversation_id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "content": "[SUPERVISOR AUTO] ALERTA DE ATRASO — Atendimento sem resposta há +15h. Agente Aline Rodrigues notificada. Responder ao cliente com urgência.",
+      "created_at": "2026-06-01T08:01:40-03:00"
+    }
+  ],
+
+  "dashboard_metrics": [
+    {
+      "id": "dm000001-0001-4000-8000-000000000001",
+      "date": "2026-06-01",
+      "total_closed": 1,
+      "total_open": 3,
+      "total_red": 1,
+      "total_yellow": 2,
+      "total_green": 2,
+      "updated_at": "2026-06-01T11:45:00-03:00"
+    },
+    {
+      "id": "dm000002-0001-4000-8000-000000000002",
+      "date": "2026-05-31",
+      "total_closed": 1,
+      "total_open": 1,
+      "total_red": 0,
+      "total_yellow": 1,
+      "total_green": 1,
+      "updated_at": "2026-05-31T18:00:00-03:00"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "name": "Fluxo 6 - Sincronização Google Agenda",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "f6-node-1",
+      "name": "Schedule Trigger 15min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "={{ $env.GOOGLE_CALENDAR_ID || 'primary' }}",
+          "mode": "id"
+        },
+        "returnAll": true,
+        "options": {
+          "timeMin": "={{ new Date().toISOString() }}",
+          "timeMax": "={{ new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString() }}",
+          "singleEvents": true
+        }
+      },
+      "id": "f6-node-2",
+      "name": "Buscar Eventos Google Calendar",
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [470, 300],
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "google-calendar-cred",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\n\nreturn items.map(item => {\n  const event = item.json;\n  const desc = event.description || '';\n\n  const phoneMatch = desc.match(/[Tt]elefone:\\s*([^\\n\\r]+)/);\n  const agentMatch = desc.match(/[Tt][eé]cnico:\\s*([^\\n\\r]+)/);\n\n  const phone = phoneMatch ? phoneMatch[1].trim() : '';\n  const agent_name = agentMatch ? agentMatch[1].trim() : '';\n\n  // Evento cancelado pelo Google retorna status \"cancelled\"\n  const status = event.status === 'cancelled' ? 'cancelado' : 'agendado';\n\n  const scheduled_at = event.start?.dateTime || (event.start?.date ? event.start.date + 'T00:00:00Z' : null);\n\n  if (!scheduled_at) return null;\n\n  return {\n    json: {\n      gcal_event_id: event.id,\n      client_name: (event.summary || 'Sem nome').trim(),\n      phone,\n      agent_name,\n      scheduled_at,\n      calendar_id: event.organizer?.email || '',\n      status,\n      updated_at: new Date().toISOString()\n    }\n  };\n}).filter(Boolean);"
+      },
+      "id": "f6-node-3",
+      "name": "Parsear Eventos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/agendamentos",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "={{$env.SUPABASE_ANON_KEY}}"
+            },
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{$env.SUPABASE_ANON_KEY}}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=minimal"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "id": "f6-node-4",
+      "name": "Upsert Agendamentos Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [910, 300]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger 15min": {
+      "main": [
+        [{ "node": "Buscar Eventos Google Calendar", "type": "main", "index": 0 }]
+      ]
+    },
+    "Buscar Eventos Google Calendar": {
+      "main": [
+        [{ "node": "Parsear Eventos", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parsear Eventos": {
+      "main": [
+        [{ "node": "Upsert Agendamentos Supabase", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "fluxo-6-v1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "id": "fluxo-6-google-agenda",
+  "tags": ["supervisor-tecnico"]
+}

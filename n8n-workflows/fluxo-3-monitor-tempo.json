@@ -1,0 +1,297 @@
+{
+  "name": "Fluxo 3 - Monitor de Tempo de Resposta",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/10 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "f3-node-1",
+      "name": "Schedule Trigger 10min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?status=eq.open&select=id,callbell_conversation_id,agent_id,agent_name,contact_name,urgency_level,updated_at",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3-node-2",
+      "name": "GET Conversas Abertas Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/messages?sender_type=eq.agent&select=conversation_id,sent_at&order=sent_at.desc",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f3-node-2b",
+      "name": "GET Ultimas Mensagens Agentes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "const conversations = $('GET Conversas Abertas Supabase').first().json;\nconst agentMessages = $('GET Ultimas Mensagens Agentes').first().json;\n\nif (!Array.isArray(conversations) || conversations.length === 0) {\n  return [];\n}\n\n// Monta mapa de última mensagem do agente por conversa\nconst lastAgentMsg = {};\nif (Array.isArray(agentMessages)) {\n  for (const msg of agentMessages) {\n    if (!lastAgentMsg[msg.conversation_id]) {\n      lastAgentMsg[msg.conversation_id] = msg.sent_at;\n    }\n  }\n}\n\nconst now = new Date();\nconst results = [];\n\nfor (const conv of conversations) {\n  const lastMsgTime = lastAgentMsg[conv.id]\n    ? new Date(lastAgentMsg[conv.id])\n    : new Date(conv.updated_at);\n\n  const minutesSinceLastAgentMsg = Math.floor((now - lastMsgTime) / 60000);\n\n  let newUrgency;\n  if (minutesSinceLastAgentMsg < 30) {\n    newUrgency = 'green';\n  } else if (minutesSinceLastAgentMsg <= 60) {\n    newUrgency = 'yellow';\n  } else {\n    newUrgency = 'red';\n  }\n\n  const urgencyChanged = conv.urgency_level !== newUrgency;\n  const isDelayed = minutesSinceLastAgentMsg > 60;\n\n  results.push({\n    id: conv.id,\n    callbell_conversation_id: conv.callbell_conversation_id,\n    agent_id: conv.agent_id,\n    agent_name: conv.agent_name,\n    contact_name: conv.contact_name,\n    current_urgency: conv.urgency_level,\n    new_urgency: newUrgency,\n    minutes_elapsed: minutesSinceLastAgentMsg,\n    urgency_changed: urgencyChanged,\n    is_delayed: isDelayed\n  });\n}\n\nreturn results.map(r => ({ json: r }));"
+      },
+      "id": "f3-node-3",
+      "name": "Calcular Urgencia por Tempo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 400]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "f3-node-4",
+      "name": "Split In Batches por Conversa",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [910, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-changed",
+              "leftValue": "={{$json.urgency_changed}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "f3-node-5",
+      "name": "IF Urgencia Mudou",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1130, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/urgency_status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates,return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$json.id}}\",\n  \"level\": \"{{$json.new_urgency}}\",\n  \"reason\": \"Atraso de {{$json.minutes_elapsed}} minutos sem resposta do agente\",\n  \"detected_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f3-node-6",
+      "name": "Upsert urgency_status Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1350, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?id=eq.{{$json.id}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"urgency_level\": \"{{$json.new_urgency}}\",\n  \"updated_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f3-node-7",
+      "name": "Atualizar urgency_level Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1570, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-delayed",
+              "leftValue": "={{$json.is_delayed}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "f3-node-8",
+      "name": "IF Demora Maior 60min",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1790, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$json.id}}\",\n  \"alert_type\": \"delay\",\n  \"description\": \"Agente {{$json.agent_name}} sem responder há {{$json.minutes_elapsed}} minutos na conversa com {{$json.contact_name}}\",\n  \"is_active\": true,\n  \"created_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f3-node-9",
+      "name": "Insert Alert Delay Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2010, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.callbell.eu/v1/contacts/{{$json.callbell_conversation_id}}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{$env.CALLBELL_API_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"from\": \"system\",\n  \"type\": \"note\",\n  \"content\": \"⚠️ ALERTA DE SUPERVISOR\\n\\nAgente: {{$json.agent_name}}\\nCliente: {{$json.contact_name}}\\nTempo sem resposta: {{$json.minutes_elapsed}} minutos\\n\\nPor favor, responda esta conversa imediatamente. Atrasos superiores a 60 minutos impactam negativamente a experiência do cliente.\"\n}",
+        "options": {}
+      },
+      "id": "f3-node-10",
+      "name": "POST Nota Callbell Cobranca Agente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2010, 400]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger 10min": {
+      "main": [
+        [
+          { "node": "GET Conversas Abertas Supabase", "type": "main", "index": 0 },
+          { "node": "GET Ultimas Mensagens Agentes", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "GET Conversas Abertas Supabase": {
+      "main": [
+        [{ "node": "Calcular Urgencia por Tempo", "type": "main", "index": 0 }]
+      ]
+    },
+    "GET Ultimas Mensagens Agentes": {
+      "main": [
+        [{ "node": "Calcular Urgencia por Tempo", "type": "main", "index": 1 }]
+      ]
+    },
+    "Calcular Urgencia por Tempo": {
+      "main": [
+        [{ "node": "Split In Batches por Conversa", "type": "main", "index": 0 }]
+      ]
+    },
+    "Split In Batches por Conversa": {
+      "main": [
+        [{ "node": "IF Urgencia Mudou", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Urgencia Mudou": {
+      "main": [
+        [{ "node": "Upsert urgency_status Monitor", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Upsert urgency_status Monitor": {
+      "main": [
+        [{ "node": "Atualizar urgency_level Monitor", "type": "main", "index": 0 }]
+      ]
+    },
+    "Atualizar urgency_level Monitor": {
+      "main": [
+        [{ "node": "IF Demora Maior 60min", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Demora Maior 60min": {
+      "main": [
+        [
+          { "node": "Insert Alert Delay Supabase", "type": "main", "index": 0 },
+          { "node": "POST Nota Callbell Cobranca Agente", "type": "main", "index": 0 }
+        ],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "fluxo-3-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "fluxo-3-monitor-tempo",
+  "tags": ["supervisor-tecnico"]
+}

@@ -1,0 +1,374 @@
+{
+  "name": "Fluxo 2 - Análise IA com Claude",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "analise-ia",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "f2-node-1",
+      "name": "Webhook Analise IA",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 300],
+      "webhookId": "analise-ia-fluxo2"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/messages?conversation_id=eq.{{$json.body.internal_conv_id}}&order=sent_at.asc&limit=50",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f2-node-2",
+      "name": "GET Mensagens Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [470, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const messages = $input.first().json;\nconst webhookData = $('Webhook Analise IA').first().json.body;\n\nif (!Array.isArray(messages) || messages.length === 0) {\n  throw new Error('Nenhuma mensagem encontrada para a conversa');\n}\n\nconst formattedMessages = messages.map(msg => {\n  const role = msg.sender_type === 'agent' ? 'AGENTE' : 'CLIENTE';\n  const time = new Date(msg.sent_at).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });\n  return `[${time}] ${role}: ${msg.content}`;\n}).join('\\n');\n\nreturn [{\n  json: {\n    conversation_id: webhookData.conversation_id,\n    internal_conv_id: webhookData.internal_conv_id,\n    formattedMessages,\n    totalMessages: messages.length\n  }\n}];"
+      },
+      "id": "f2-node-3",
+      "name": "Formatar Mensagens para Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [690, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\n\nconst systemPrompt = `Você é um supervisor técnico de atendimento ao cliente. Analise a conversa entre agente e cliente e retorne APENAS um JSON válido, sem texto adicional, sem markdown, sem blocos de código.\n\nO JSON deve ter exatamente esta estrutura:\n{\n  \"urgency_level\": \"red\" | \"yellow\" | \"green\",\n  \"urgency_reason\": \"string descrevendo o motivo da urgência\",\n  \"has_legal_threat\": boolean,\n  \"has_return_request\": boolean,\n  \"is_problem_resolved\": boolean,\n  \"should_close_conversation\": boolean,\n  \"summary\": \"string com resumo objetivo da conversa em até 2 frases\"\n}\n\nCritérios de urgência:\n- RED: ameaça de processo judicial, PROCON, mídia, extrema insatisfação, linguagem agressiva\n- YELLOW: cliente insatisfeito, problema não resolvido há mais de 30 min, pedido de devolução\n- GREEN: atendimento fluindo normalmente, problema simples ou já resolvido\n\nRetorne SOMENTE o JSON, nada mais.`;\n\nconst userPrompt = `Analise esta conversa de suporte:\\n\\n${data.formattedMessages}`;\n\nconst claudeBody = {\n  model: 'claude-sonnet-4-6',\n  max_tokens: 1024,\n  system: systemPrompt,\n  messages: [\n    {\n      role: 'user',\n      content: userPrompt\n    }\n  ]\n};\n\nreturn [{\n  json: {\n    ...data,\n    claudeBody\n  }\n}];"
+      },
+      "id": "f2-node-4",
+      "name": "Montar Body Request Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [910, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.anthropic.com/v1/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "x-api-key", "value": "={{$env.ANTHROPIC_API_KEY}}" },
+            { "name": "anthropic-version", "value": "2023-06-01" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{JSON.stringify($json.claudeBody)}}",
+        "options": {}
+      },
+      "id": "f2-node-5",
+      "name": "POST API Anthropic Claude",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1130, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const claudeResponse = $input.first().json;\nconst prevData = $('Montar Body Request Claude').first().json;\n\nlet rawText = '';\ntry {\n  rawText = claudeResponse.content[0].text;\n} catch(e) {\n  throw new Error('Resposta inesperada da API Claude: ' + JSON.stringify(claudeResponse));\n}\n\n// Remove possíveis blocos markdown caso Claude retorne mesmo assim\nrawText = rawText.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n\nlet analysis;\ntry {\n  analysis = JSON.parse(rawText);\n} catch(e) {\n  throw new Error('Falha ao parsear JSON do Claude: ' + rawText);\n}\n\n// Validação dos campos obrigatórios\nconst required = ['urgency_level', 'urgency_reason', 'has_legal_threat', 'has_return_request', 'is_problem_resolved', 'should_close_conversation', 'summary'];\nfor (const field of required) {\n  if (analysis[field] === undefined) {\n    throw new Error(`Campo obrigatório ausente na resposta do Claude: ${field}`);\n  }\n}\n\n// Garante valores válidos\nif (!['red', 'yellow', 'green'].includes(analysis.urgency_level)) {\n  analysis.urgency_level = 'yellow';\n}\n\nreturn [{\n  json: {\n    conversation_id: prevData.conversation_id,\n    internal_conv_id: prevData.internal_conv_id,\n    ...analysis\n  }\n}];"
+      },
+      "id": "f2-node-6",
+      "name": "Parsear Resposta Claude",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1350, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/urgency_status",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "resolution=merge-duplicates,return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$json.internal_conv_id}}\",\n  \"level\": \"{{$json.urgency_level}}\",\n  \"reason\": \"{{$json.urgency_reason}}\",\n  \"detected_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f2-node-7",
+      "name": "Upsert urgency_status Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1570, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?callbell_conversation_id=eq.{{$('Parsear Resposta Claude').first().json.conversation_id}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"urgency_level\": \"{{$('Parsear Resposta Claude').first().json.urgency_level}}\",\n  \"updated_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f2-node-8",
+      "name": "Atualizar urgency_level Conversa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1790, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-legal",
+              "leftValue": "={{$('Parsear Resposta Claude').first().json.has_legal_threat}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "f2-node-9",
+      "name": "IF Alerta Legal ou Devolucao",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2010, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-return",
+              "leftValue": "={{$('Parsear Resposta Claude').first().json.has_return_request}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "f2-node-9b",
+      "name": "IF Pedido Devolucao",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2010, 500]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Parsear Resposta Claude').first().json.internal_conv_id}}\",\n  \"alert_type\": \"legal\",\n  \"description\": \"{{$('Parsear Resposta Claude').first().json.urgency_reason}}\",\n  \"is_active\": true,\n  \"created_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f2-node-10",
+      "name": "Insert Alert Legal Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2230, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/alerts",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{$env.SUPABASE_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_KEY}}" },
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "Prefer", "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Parsear Resposta Claude').first().json.internal_conv_id}}\",\n  \"alert_type\": \"return\",\n  \"description\": \"{{$('Parsear Resposta Claude').first().json.urgency_reason}}\",\n  \"is_active\": true,\n  \"created_at\": \"{{$now.toISO()}}\"\n}",
+        "options": {}
+      },
+      "id": "f2-node-10b",
+      "name": "Insert Alert Devolucao Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2230, 500]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-resolved",
+              "leftValue": "={{$('Parsear Resposta Claude').first().json.is_problem_resolved}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            },
+            {
+              "id": "cond-should-close",
+              "leftValue": "={{$('Parsear Resposta Claude').first().json.should_close_conversation}}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "true" }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f2-node-11",
+      "name": "IF Problema Resolvido e Deve Fechar",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [2450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.N8N_WEBHOOK_BASE_URL}}/webhook/cobrar-finalizacao",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"conversation_id\": \"{{$('Parsear Resposta Claude').first().json.conversation_id}}\",\n  \"internal_conv_id\": \"{{$('Parsear Resposta Claude').first().json.internal_conv_id}}\",\n  \"summary\": \"{{$('Parsear Resposta Claude').first().json.summary}}\"\n}",
+        "options": {}
+      },
+      "id": "f2-node-12",
+      "name": "Acionar Fluxo 4 Cobrar Finalizacao",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2670, 200]
+    }
+  ],
+  "connections": {
+    "Webhook Analise IA": {
+      "main": [
+        [{ "node": "GET Mensagens Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "GET Mensagens Supabase": {
+      "main": [
+        [{ "node": "Formatar Mensagens para Prompt", "type": "main", "index": 0 }]
+      ]
+    },
+    "Formatar Mensagens para Prompt": {
+      "main": [
+        [{ "node": "Montar Body Request Claude", "type": "main", "index": 0 }]
+      ]
+    },
+    "Montar Body Request Claude": {
+      "main": [
+        [{ "node": "POST API Anthropic Claude", "type": "main", "index": 0 }]
+      ]
+    },
+    "POST API Anthropic Claude": {
+      "main": [
+        [{ "node": "Parsear Resposta Claude", "type": "main", "index": 0 }]
+      ]
+    },
+    "Parsear Resposta Claude": {
+      "main": [
+        [{ "node": "Upsert urgency_status Supabase", "type": "main", "index": 0 }]
+      ]
+    },
+    "Upsert urgency_status Supabase": {
+      "main": [
+        [{ "node": "Atualizar urgency_level Conversa", "type": "main", "index": 0 }]
+      ]
+    },
+    "Atualizar urgency_level Conversa": {
+      "main": [
+        [
+          { "node": "IF Alerta Legal ou Devolucao", "type": "main", "index": 0 },
+          { "node": "IF Pedido Devolucao", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "IF Alerta Legal ou Devolucao": {
+      "main": [
+        [{ "node": "Insert Alert Legal Supabase", "type": "main", "index": 0 }],
+        [{ "node": "IF Problema Resolvido e Deve Fechar", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Pedido Devolucao": {
+      "main": [
+        [{ "node": "Insert Alert Devolucao Supabase", "type": "main", "index": 0 }],
+        []
+      ]
+    },
+    "Insert Alert Legal Supabase": {
+      "main": [
+        [{ "node": "IF Problema Resolvido e Deve Fechar", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Problema Resolvido e Deve Fechar": {
+      "main": [
+        [{ "node": "Acionar Fluxo 4 Cobrar Finalizacao", "type": "main", "index": 0 }],
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "versionId": "fluxo-2-v1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "fluxo-2-analise-ia",
+  "tags": ["supervisor-tecnico"]
+}

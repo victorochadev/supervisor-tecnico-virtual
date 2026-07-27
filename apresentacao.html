@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Supervisor Técnico Virtual — Apresentação</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --red:    #ef4444;
+      --yellow: #f59e0b;
+      --green:  #22c55e;
+      --blue:   #3b82f6;
+      --purple: #8b5cf6;
+      --bg:     #0f1117;
+      --card:   #1a1d27;
+      --border: #2a2d3a;
+      --text:   #e2e8f0;
+      --muted:  #64748b;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── SLIDES ─────────────────────────────────── */
+    .deck { width: 100%; height: 100%; position: relative; }
+
+    .slide {
+      position: absolute; inset: 0;
+      display: flex; flex-direction: column;
+      justify-content: center; align-items: center;
+      padding: 60px;
+      opacity: 0; pointer-events: none;
+      transform: translateX(40px);
+      transition: opacity .45s ease, transform .45s ease;
+    }
+    .slide.active {
+      opacity: 1; pointer-events: all;
+      transform: translateX(0);
+    }
+    .slide.exit {
+      opacity: 0; transform: translateX(-40px);
+    }
+
+    /* ── NAVIGATION ─────────────────────────────── */
+    .nav {
+      position: fixed; bottom: 36px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 16px;
+      z-index: 100;
+    }
+    .nav button {
+      background: var(--card); border: 1px solid var(--border);
+      color: var(--text); padding: 10px 24px; border-radius: 8px;
+      cursor: pointer; font-size: 14px; font-weight: 600;
+      transition: background .2s, border-color .2s;
+    }
+    .nav button:hover { background: #252836; border-color: var(--blue); }
+    .nav button:disabled { opacity: .3; cursor: default; }
+    .nav .counter {
+      font-size: 13px; color: var(--muted); min-width: 60px; text-align: center;
+    }
+
+    /* ── PROGRESS BAR ───────────────────────────── */
+    .progress {
+      position: fixed; top: 0; left: 0;
+      height: 3px; background: var(--blue);
+      transition: width .45s ease;
+      z-index: 100;
+    }
+
+    /* ── SLIDE NUMBER ───────────────────────────── */
+    .slide-num {
+      position: fixed; top: 20px; right: 28px;
+      font-size: 12px; color: var(--muted);
+    }
+
+    /* ── TYPOGRAPHY ─────────────────────────────── */
+    .tag {
+      display: inline-block;
+      font-size: 11px; font-weight: 700; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--blue);
+      margin-bottom: 16px;
+    }
+    h1 { font-size: clamp(36px, 5vw, 64px); font-weight: 800; line-height: 1.1; }
+    h2 { font-size: clamp(26px, 3vw, 40px); font-weight: 700; line-height: 1.2; }
+    h3 { font-size: 18px; font-weight: 700; }
+    p  { font-size: 17px; line-height: 1.7; color: #94a3b8; }
+    .highlight { color: var(--text); }
+
+    /* ── CARD ───────────────────────────────────── */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 28px 32px;
+    }
+
+    /* ── BADGE ──────────────────────────────────── */
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 700;
+    }
+    .badge-red    { background: rgba(239,68,68,.15);  color: var(--red);    border: 1px solid rgba(239,68,68,.3); }
+    .badge-yellow { background: rgba(245,158,11,.15); color: var(--yellow); border: 1px solid rgba(245,158,11,.3); }
+    .badge-green  { background: rgba(34,197,94,.15);  color: var(--green);  border: 1px solid rgba(34,197,94,.3); }
+    .badge-blue   { background: rgba(59,130,246,.15); color: var(--blue);   border: 1px solid rgba(59,130,246,.3); }
+    .badge-purple { background: rgba(139,92,246,.15); color: var(--purple); border: 1px solid rgba(139,92,246,.3); }
+
+    /* ── DOT ────────────────────────────────────── */
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot-red    { background: var(--red); }
+    .dot-yellow { background: var(--yellow); }
+    .dot-green  { background: var(--green); }
+
+    /* ── GRID HELPERS ───────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; width: 100%; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; width: 100%; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; width: 100%; }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 1 — CAPA
+    ───────────────────────────────────────────── */
+    #s1 { background: radial-gradient(ellipse at 60% 40%, #1e2340 0%, var(--bg) 70%); }
+    #s1 .eyebrow {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 24px;
+    }
+    #s1 .live-dot {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 0 rgba(34,197,94,.6);
+      animation: pulse 1.8s infinite;
+    }
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(34,197,94,.6); }
+      70%  { box-shadow: 0 0 0 10px rgba(34,197,94,0); }
+      100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); }
+    }
+    #s1 .eyebrow span { font-size: 13px; font-weight: 600; color: var(--green); letter-spacing: .05em; }
+    #s1 h1 { max-width: 780px; text-align: center; }
+    #s1 h1 span { color: var(--blue); }
+    #s1 .subtitle {
+      margin-top: 20px; font-size: 18px; color: var(--muted);
+      text-align: center; max-width: 560px;
+    }
+    #s1 .pills {
+      display: flex; gap: 10px; margin-top: 36px; flex-wrap: wrap; justify-content: center;
+    }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 2 — PROBLEMA / OPORTUNIDADE
+    ───────────────────────────────────────────── */
+    #s2 { align-items: flex-start; }
+    #s2 .content { max-width: 900px; width: 100%; }
+    #s2 .pain-list { list-style: none; margin-top: 32px; display: flex; flex-direction: column; gap: 16px; }
+    #s2 .pain-list li {
+      display: flex; align-items: flex-start; gap: 16px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 24px;
+    }
+    #s2 .pain-list li .icon { font-size: 24px; flex-shrink: 0; margin-top: 2px; }
+    #s2 .pain-list li h3 { margin-bottom: 4px; }
+    #s2 .pain-list li p { font-size: 15px; }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 3 — SOLUÇÃO
+    ───────────────────────────────────────────── */
+    #s3 .solution-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 20px; width: 100%; max-width: 960px; margin-top: 40px;
+    }
+    #s3 .sol-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 28px 24px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    #s3 .sol-card .icon { font-size: 32px; }
+    #s3 .sol-card h3 { font-size: 16px; }
+    #s3 .sol-card p  { font-size: 14px; color: var(--muted); }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 4 — URGÊNCIAS
+    ───────────────────────────────────────────── */
+    #s4 .urgency-cards {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 24px; width: 100%; max-width: 900px; margin-top: 40px;
+    }
+    #s4 .urg-card {
+      background: var(--card);
+      border-radius: 16px; padding: 32px 28px;
+      display: flex; flex-direction: column; gap: 14px;
+      position: relative; overflow: hidden;
+    }
+    #s4 .urg-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px;
+    }
+    #s4 .urg-card.red   { border: 1px solid rgba(239,68,68,.3); }
+    #s4 .urg-card.red::before   { background: var(--red); }
+    #s4 .urg-card.yellow { border: 1px solid rgba(245,158,11,.3); }
+    #s4 .urg-card.yellow::before { background: var(--yellow); }
+    #s4 .urg-card.green  { border: 1px solid rgba(34,197,94,.3); }
+    #s4 .urg-card.green::before  { background: var(--green); }
+    #s4 .urg-card .circle {
+      width: 48px; height: 48px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    #s4 .urg-card.red    .circle { background: rgba(239,68,68,.15); }
+    #s4 .urg-card.yellow .circle { background: rgba(245,158,11,.15); }
+    #s4 .urg-card.green  .circle { background: rgba(34,197,94,.15); }
+    #s4 .urg-card ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+    #s4 .urg-card ul li { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #94a3b8; }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 5 — ARQUITETURA
+    ───────────────────────────────────────────── */
+    #s5 .arch {
+      width: 100%; max-width: 920px; margin-top: 36px;
+      display: flex; flex-direction: column; gap: 20px;
+    }
+    #s5 .arch-row {
+      display: flex; align-items: center; justify-content: center;
+      gap: 12px; flex-wrap: wrap;
+    }
+    #s5 .arch-box {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 22px;
+      text-align: center; min-width: 130px;
+    }
+    #s5 .arch-box .logo { font-size: 26px; margin-bottom: 6px; }
+    #s5 .arch-box .name { font-size: 13px; font-weight: 700; }
+    #s5 .arch-box .role { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    #s5 .arch-arrow { font-size: 20px; color: var(--muted); }
+    #s5 .arch-box.highlight-blue  { border-color: rgba(59,130,246,.5); }
+    #s5 .arch-box.highlight-purple { border-color: rgba(139,92,246,.5); }
+    #s5 .arch-box.highlight-green  { border-color: rgba(34,197,94,.5); }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 6 — FLUXOS N8N
+    ───────────────────────────────────────────── */
+    #s6 .flow-list {
+      width: 100%; max-width: 880px; margin-top: 32px;
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    #s6 .flow-item {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px 24px;
+      display: flex; align-items: center; gap: 18px;
+    }
+    #s6 .flow-num {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+      color: var(--blue); font-weight: 800; font-size: 14px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    #s6 .flow-body { flex: 1; }
+    #s6 .flow-body h3 { font-size: 15px; margin-bottom: 4px; }
+    #s6 .flow-body p  { font-size: 13px; color: var(--muted); }
+    #s6 .flow-trigger {
+      font-size: 11px; font-weight: 700; padding: 4px 10px;
+      border-radius: 6px; white-space: nowrap;
+    }
+    .trigger-webhook { background: rgba(139,92,246,.15); color: var(--purple); border: 1px solid rgba(139,92,246,.3); }
+    .trigger-cron    { background: rgba(245,158,11,.15);  color: var(--yellow); border: 1px solid rgba(245,158,11,.3); }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 7 — DASHBOARD
+    ───────────────────────────────────────────── */
+    #s7 .dash-preview {
+      width: 100%; max-width: 900px; margin-top: 32px;
+    }
+    #s7 .dash-header-bar {
+      background: #12151f; border: 1px solid var(--border);
+      border-radius: 14px 14px 0 0; padding: 16px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    #s7 .dash-header-bar .title { font-weight: 700; font-size: 15px; }
+    #s7 .dash-header-bar .live {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 12px; color: var(--green); font-weight: 600;
+    }
+    #s7 .dash-header-bar .live span {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+      animation: pulse 1.8s infinite;
+    }
+    #s7 .summary-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+      border: 1px solid var(--border); border-top: none;
+    }
+    #s7 .sum-card {
+      padding: 18px 20px; border-right: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    #s7 .sum-card:last-child { border-right: none; }
+    #s7 .sum-card .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    #s7 .sum-card .value { font-size: 32px; font-weight: 800; }
+    #s7 .sum-card.red    .value { color: var(--red); }
+    #s7 .sum-card.yellow .value { color: var(--yellow); }
+    #s7 .sum-card.green  .value { color: var(--green); }
+    #s7 .sum-card.closed .value { color: var(--blue); }
+    #s7 .alert-section {
+      border: 1px solid var(--border); border-top: none;
+      background: var(--card); border-radius: 0 0 14px 14px;
+      padding: 16px 20px; display: flex; flex-direction: column; gap: 10px;
+    }
+    #s7 .alert-section .sec-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
+    #s7 .alert-row {
+      display: flex; align-items: center; gap: 12px;
+      background: #12151f; border-radius: 10px; padding: 12px 16px;
+      border-left: 3px solid;
+    }
+    #s7 .alert-row.red    { border-color: var(--red); }
+    #s7 .alert-row.yellow { border-color: var(--yellow); }
+    #s7 .alert-row .info { flex: 1; }
+    #s7 .alert-row .client { font-size: 14px; font-weight: 700; }
+    #s7 .alert-row .phone  { font-size: 12px; color: var(--blue); }
+    #s7 .alert-row .desc   { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    #s7 .alert-row .meta   { font-size: 11px; color: var(--muted); text-align: right; }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 8 — SQUAD
+    ───────────────────────────────────────────── */
+    #s8 .squad-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 16px; width: 100%; max-width: 960px; margin-top: 36px;
+    }
+    #s8 .agent-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px 20px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    #s8 .agent-card .avatar {
+      width: 44px; height: 44px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    #s8 .agent-card h3 { font-size: 15px; }
+    #s8 .agent-card .role { font-size: 12px; color: var(--muted); }
+    #s8 .agent-card.planner  { border-color: rgba(59,130,246,.4); }
+    #s8 .agent-card.planner  .avatar { background: rgba(59,130,246,.15); }
+    #s8 .agent-card.js       { border-color: rgba(245,158,11,.4); }
+    #s8 .agent-card.js       .avatar { background: rgba(245,158,11,.15); }
+    #s8 .agent-card.html     { border-color: rgba(239,68,68,.4); }
+    #s8 .agent-card.html     .avatar { background: rgba(239,68,68,.15); }
+    #s8 .agent-card.n8n      { border-color: rgba(139,92,246,.4); }
+    #s8 .agent-card.n8n      .avatar { background: rgba(139,92,246,.15); }
+    #s8 .agent-card.json     { border-color: rgba(34,197,94,.4); }
+    #s8 .agent-card.json     .avatar { background: rgba(34,197,94,.15); }
+    #s8 .agent-card.super    { border-color: rgba(236,72,153,.4); }
+    #s8 .agent-card.super    .avatar { background: rgba(236,72,153,.15); }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 9 — STACK TECNOLÓGICA
+    ───────────────────────────────────────────── */
+    #s9 .stack-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 20px; width: 100%; max-width: 880px; margin-top: 40px;
+    }
+    #s9 .stack-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 28px 20px;
+      text-align: center; display: flex; flex-direction: column;
+      align-items: center; gap: 12px;
+    }
+    #s9 .stack-card .logo { font-size: 40px; }
+    #s9 .stack-card h3 { font-size: 16px; }
+    #s9 .stack-card p  { font-size: 13px; color: var(--muted); line-height: 1.5; }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 10 — PRÓXIMOS PASSOS
+    ───────────────────────────────────────────── */
+    #s10 .steps {
+      width: 100%; max-width: 820px; margin-top: 36px;
+      display: flex; flex-direction: column; gap: 16px;
+    }
+    #s10 .step {
+      display: flex; align-items: center; gap: 20px;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px 24px;
+    }
+    #s10 .step-num {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: rgba(59,130,246,.15); border: 1px solid rgba(59,130,246,.3);
+      color: var(--blue); font-weight: 800; font-size: 16px;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    #s10 .step h3 { font-size: 15px; margin-bottom: 4px; }
+    #s10 .step p  { font-size: 14px; color: var(--muted); }
+
+    /* ─────────────────────────────────────────────
+       SLIDE 11 — ENCERRAMENTO
+    ───────────────────────────────────────────── */
+    #s11 { background: radial-gradient(ellipse at 40% 60%, #1a1e35 0%, var(--bg) 70%); text-align: center; }
+    #s11 h2 { max-width: 600px; font-size: clamp(28px, 4vw, 48px); }
+    #s11 .features {
+      display: flex; gap: 12px; margin-top: 40px; flex-wrap: wrap; justify-content: center;
+    }
+    #s11 .feat {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 20px;
+      display: flex; align-items: center; gap: 8px;
+      font-size: 14px; font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+
+<div class="progress" id="progress"></div>
+<div class="slide-num" id="slideNum"></div>
+
+<div class="deck" id="deck">
+
+  <!-- ══ SLIDE 1 ══ CAPA ══════════════════════════════════════ -->
+  <div class="slide active" id="s1">
+    <div class="eyebrow">
+      <div class="live-dot"></div>
+      <span>Apresentação de Projeto</span>
+    </div>
+    <h1>Supervisor Técnico <span>Virtual</span></h1>
+    <p class="subtitle">Monitoramento inteligente de atendimentos em tempo real com análise de IA e alertas automáticos</p>
+    <div class="pills">
+      <span class="badge badge-blue">Callbell</span>
+      <span class="badge badge-purple">n8n</span>
+      <span class="badge badge-green">Supabase</span>
+      <span class="badge badge-red">Claude AI</span>
+      <span class="badge badge-yellow">Dashboard em Tempo Real</span>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 2 ══ PROBLEMA ══════════════════════════════════ -->
+  <div class="slide" id="s2">
+    <div class="content">
+      <span class="tag">Problema</span>
+      <h2>O que acontece sem supervisão ativa?</h2>
+      <ul class="pain-list">
+        <li>
+          <div class="icon">⏱️</div>
+          <div>
+            <h3>Demora sem resposta passa despercebida</h3>
+            <p>Clientes aguardam horas sem que ninguém perceba. Até o supervisor revisar, o cliente já foi embora insatisfeito.</p>
+          </div>
+        </li>
+        <li>
+          <div class="icon">⚖️</div>
+          <div>
+            <h3>Ameaças jurídicas não são sinalizadas</h3>
+            <p>Menções a Procon, advogado ou processo judicial se perdem no volume de conversas sem atingir quem precisa saber.</p>
+          </div>
+        </li>
+        <li>
+          <div class="icon">📂</div>
+          <div>
+            <h3>Conversas resolvidas ficam abertas</h3>
+            <p>Agentes resolvem o problema mas esquecem de finalizar a conversa, poluindo métricas e indicadores.</p>
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 3 ══ SOLUÇÃO ════════════════════════════════════ -->
+  <div class="slide" id="s3">
+    <span class="tag">Solução</span>
+    <h2>Um supervisor que nunca dorme</h2>
+    <div class="solution-grid">
+      <div class="sol-card">
+        <div class="icon">🤖</div>
+        <h3>Análise automática com IA</h3>
+        <p>Cada mensagem é analisada pelo Claude para detectar urgência, ameaças jurídicas e pedidos de devolução.</p>
+      </div>
+      <div class="sol-card">
+        <div class="icon">🎨</div>
+        <h3>Dashboard visual em tempo real</h3>
+        <p>Painel com semáforo de urgências que atualiza instantaneamente conforme os atendimentos evoluem.</p>
+      </div>
+      <div class="sol-card">
+        <div class="icon">📝</div>
+        <h3>Notas automáticas no Callbell</h3>
+        <p>Quando há atraso ou conversa não finalizada, o sistema cria uma nota cobrando o agente diretamente na plataforma.</p>
+      </div>
+      <div class="sol-card">
+        <div class="icon">⏰</div>
+        <h3>Monitoramento de tempo</h3>
+        <p>A cada 10 minutos verifica todas as conversas abertas. Alertas escalam automaticamente conforme o atraso aumenta.</p>
+      </div>
+      <div class="sol-card">
+        <div class="icon">📊</div>
+        <h3>Métricas e contadores</h3>
+        <p>Total de atendimentos finalizados, abertos por urgência e histórico do dia tudo visível no dashboard.</p>
+      </div>
+      <div class="sol-card">
+        <div class="icon">🔔</div>
+        <h3>Alertas de finalização</h3>
+        <p>Se o agente resolver o problema mas não fechar a conversa, o sistema aguarda 30 minutos e cobra automaticamente.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 4 ══ URGÊNCIAS ══════════════════════════════════ -->
+  <div class="slide" id="s4">
+    <span class="tag">Sistema de Urgências</span>
+    <h2>Três níveis de atenção</h2>
+    <div class="urgency-cards">
+      <div class="urg-card red">
+        <div class="circle">🔴</div>
+        <h3 style="color: var(--red);">Vermelho — Crítico</h3>
+        <ul>
+          <li><div class="dot dot-red"></div>Sem resposta do agente há mais de 1h</li>
+          <li><div class="dot dot-red"></div>Menção a processo judicial</li>
+          <li><div class="dot dot-red"></div>Menção a Procon ou advogado</li>
+          <li><div class="dot dot-red"></div>Ameaça ou tom extremamente agressivo</li>
+        </ul>
+      </div>
+      <div class="urg-card yellow">
+        <div class="circle">🟡</div>
+        <h3 style="color: var(--yellow);">Amarelo — Atenção</h3>
+        <ul>
+          <li><div class="dot dot-yellow"></div>Sem resposta entre 30min e 1h</li>
+          <li><div class="dot dot-yellow"></div>Pedido de devolução ou reembolso</li>
+          <li><div class="dot dot-yellow"></div>Cliente insatisfeito, problema não resolvido</li>
+          <li><div class="dot dot-yellow"></div>Cancelamento solicitado</li>
+        </ul>
+      </div>
+      <div class="urg-card green">
+        <div class="circle">🟢</div>
+        <h3 style="color: var(--green);">Verde — Normal</h3>
+        <ul>
+          <li><div class="dot dot-green"></div>Agente respondendo dentro do prazo</li>
+          <li><div class="dot dot-green"></div>Problema simples ou já resolvido</li>
+          <li><div class="dot dot-green"></div>Fluxo de atendimento normal</li>
+          <li><div class="dot dot-green"></div>Sem sinalizadores de risco</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 5 ══ ARQUITETURA ════════════════════════════════ -->
+  <div class="slide" id="s5">
+    <span class="tag">Arquitetura</span>
+    <h2>Como tudo se conecta</h2>
+    <div class="arch">
+      <div class="arch-row">
+        <div class="arch-box">
+          <div class="logo">📱</div>
+          <div class="name">Callbell</div>
+          <div class="role">Atendimentos</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box highlight-purple">
+          <div class="logo">⚙️</div>
+          <div class="name">n8n</div>
+          <div class="role">Orquestrador</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box highlight-blue">
+          <div class="logo">🤖</div>
+          <div class="name">Claude AI</div>
+          <div class="role">Análise de IA</div>
+        </div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-arrow" style="transform: rotate(90deg); margin: -4px 0;">↓</div>
+      </div>
+      <div class="arch-row">
+        <div class="arch-box highlight-green">
+          <div class="logo">🗄️</div>
+          <div class="name">Supabase</div>
+          <div class="role">Banco + Realtime</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box" style="border-color: rgba(245,158,11,.5);">
+          <div class="logo">📊</div>
+          <div class="name">Dashboard</div>
+          <div class="role">HTML / CSS / JS</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-box">
+          <div class="logo">👁️</div>
+          <div class="name">Supervisor</div>
+          <div class="role">Você</div>
+        </div>
+      </div>
+      <div class="arch-row" style="margin-top: 4px;">
+        <div style="font-size: 13px; color: var(--muted); text-align: center;">
+          O n8n também cria notas automáticas de volta no Callbell quando detecta atrasos ou conversas não finalizadas
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 6 ══ FLUXOS N8N ════════════════════════════════ -->
+  <div class="slide" id="s6">
+    <span class="tag">Automação</span>
+    <h2>5 fluxos n8n orquestrados</h2>
+    <div class="flow-list">
+      <div class="flow-item">
+        <div class="flow-num">1</div>
+        <div class="flow-body">
+          <h3>Recebimento de Mensagens</h3>
+          <p>Captura cada mensagem do Callbell, normaliza e salva no Supabase. Dispara análise de IA em paralelo.</p>
+        </div>
+        <div class="flow-trigger trigger-webhook">Webhook</div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">2</div>
+        <div class="flow-body">
+          <h3>Análise de IA com Claude</h3>
+          <p>Busca o histórico completo da conversa, envia para o Claude, classifica urgência e detecta ameaças.</p>
+        </div>
+        <div class="flow-trigger trigger-webhook">Webhook</div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">3</div>
+        <div class="flow-body">
+          <h3>Monitor de Tempo</h3>
+          <p>A cada 10 minutos verifica todas as conversas abertas. Escala urgência e cria notas para demoras acima de 1h.</p>
+        </div>
+        <div class="flow-trigger trigger-cron">Cron 10min</div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">4</div>
+        <div class="flow-body">
+          <h3>Cobrar Finalização</h3>
+          <p>Quando conversa está resolvida mas não fechada, aguarda 30min e cria nota cobrando o agente.</p>
+        </div>
+        <div class="flow-trigger trigger-webhook">Webhook</div>
+      </div>
+      <div class="flow-item">
+        <div class="flow-num">5</div>
+        <div class="flow-body">
+          <h3>Contabilizar Atendimentos</h3>
+          <p>Ao finalizar uma conversa, atualiza os contadores do dashboard em tempo real.</p>
+        </div>
+        <div class="flow-trigger trigger-webhook">Webhook</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 7 ══ DASHBOARD ══════════════════════════════════ -->
+  <div class="slide" id="s7">
+    <span class="tag">Dashboard</span>
+    <h2>Visão em tempo real</h2>
+    <div class="dash-preview">
+      <div class="dash-header-bar">
+        <div class="title">Supervisor Técnico Virtual</div>
+        <div class="live"><span></span> AO VIVO</div>
+      </div>
+      <div class="summary-row">
+        <div class="sum-card red">
+          <div class="label">🔴 Críticos</div>
+          <div class="value">3</div>
+        </div>
+        <div class="sum-card yellow">
+          <div class="label">🟡 Atenção</div>
+          <div class="value">7</div>
+        </div>
+        <div class="sum-card green">
+          <div class="label">🟢 Normais</div>
+          <div class="value">24</div>
+        </div>
+        <div class="sum-card closed">
+          <div class="label">✅ Finalizados Hoje</div>
+          <div class="value">38</div>
+        </div>
+      </div>
+      <div class="alert-section">
+        <div class="sec-title">Alertas Ativos</div>
+        <div class="alert-row red">
+          <div class="info">
+            <div class="client">João Silva</div>
+            <div class="phone">📱 (11) 99999-0000</div>
+            <div class="desc">Mencionou processo judicial — 2h sem resposta do agente</div>
+          </div>
+          <div class="meta">Agente: Carlos<br/>Nota criada 14:32</div>
+        </div>
+        <div class="alert-row yellow">
+          <div class="info">
+            <div class="client">Maria Souza</div>
+            <div class="phone">📱 (21) 98888-1111</div>
+            <div class="desc">Solicitou devolução — aguardando resposta há 45min</div>
+          </div>
+          <div class="meta">Agente: Ana<br/>Há 45min</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 8 ══ SQUAD ══════════════════════════════════════ -->
+  <div class="slide" id="s8">
+    <span class="tag">Time</span>
+    <h2>Squad de agentes de IA</h2>
+    <div class="squad-grid">
+      <div class="agent-card planner">
+        <div class="avatar">🗺️</div>
+        <h3>Pedro Plano</h3>
+        <div class="role">Planejador & Arquiteto</div>
+      </div>
+      <div class="agent-card js">
+        <div class="avatar">⚡</div>
+        <h3>Dev Jason</h3>
+        <div class="role">Desenvolvedor JavaScript</div>
+      </div>
+      <div class="agent-card html">
+        <div class="avatar">🎨</div>
+        <h3>Dev Hen</h3>
+        <div class="role">Desenvolvedor HTML5 & CSS3</div>
+      </div>
+      <div class="agent-card n8n">
+        <div class="avatar">🔄</div>
+        <h3>Nando N8n</h3>
+        <div class="role">Especialista em Fluxos n8n</div>
+      </div>
+      <div class="agent-card json">
+        <div class="avatar">📋</div>
+        <h3>Dev Julius</h3>
+        <div class="role">Desenvolvedor JSON</div>
+      </div>
+      <div class="agent-card super">
+        <div class="avatar">✅</div>
+        <h3>Super Ana</h3>
+        <div class="role">Analista & Supervisora</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 9 ══ STACK ══════════════════════════════════════ -->
+  <div class="slide" id="s9">
+    <span class="tag">Tecnologia</span>
+    <h2>Stack utilizada</h2>
+    <div class="stack-grid">
+      <div class="stack-card">
+        <div class="logo">📱</div>
+        <h3>Callbell</h3>
+        <p>Plataforma de atendimento. Fonte dos dados via webhooks.</p>
+      </div>
+      <div class="stack-card">
+        <div class="logo">⚙️</div>
+        <h3>n8n</h3>
+        <p>Orquestrador de fluxos. 5 workflows automatizados.</p>
+      </div>
+      <div class="stack-card">
+        <div class="logo">🤖</div>
+        <h3>Claude AI</h3>
+        <p>Análise inteligente de conversas em tempo real.</p>
+      </div>
+      <div class="stack-card">
+        <div class="logo">🗄️</div>
+        <h3>Supabase</h3>
+        <p>Banco de dados + Realtime para o dashboard ao vivo.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 10 ══ PRÓXIMOS PASSOS ══════════════════════════ -->
+  <div class="slide" id="s10">
+    <span class="tag">Implementação</span>
+    <h2>Próximos passos</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div>
+          <h3>Configurar Supabase</h3>
+          <p>Rodar o <code>schema.sql</code> e <code>rls-policies.sql</code> no SQL Editor do Supabase para criar as tabelas.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div>
+          <h3>Importar workflows no n8n</h3>
+          <p>Importar os 5 arquivos JSON e configurar as variáveis de ambiente com as credenciais de cada serviço.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div>
+          <h3>Configurar webhook no Callbell</h3>
+          <p>Apontar o webhook do Callbell para a URL do Fluxo 1 no n8n e ativar os workflows.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">4</div>
+        <div>
+          <h3>Abrir o Dashboard</h3>
+          <p>Inserir as credenciais do Supabase no <code>app.js</code> e abrir o <code>index.html</code> com Live Server.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ SLIDE 11 ══ ENCERRAMENTO ═════════════════════════════ -->
+  <div class="slide" id="s11">
+    <span class="tag">Resumo</span>
+    <h2>Supervisão total,<br/>zero esforço manual</h2>
+    <div class="features">
+      <div class="feat"><span>🔴</span> Alertas Automáticos</div>
+      <div class="feat"><span>🤖</span> IA em Cada Conversa</div>
+      <div class="feat"><span>📊</span> Dashboard ao Vivo</div>
+      <div class="feat"><span>📝</span> Notas Automáticas</div>
+      <div class="feat"><span>⏱️</span> Monitor de Tempo</div>
+      <div class="feat"><span>📱</span> Contato Visível</div>
+    </div>
+  </div>
+
+</div><!-- /deck -->
+
+<!-- ── NAVEGAÇÃO ──────────────────────────────────────────────── -->
+<div class="nav">
+  <button id="prev" disabled>← Anterior</button>
+  <span class="counter" id="counter"></span>
+  <button id="next">Próximo →</button>
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total  = slides.length;
+  let current  = 0;
+
+  const prevBtn    = document.getElementById('prev');
+  const nextBtn    = document.getElementById('next');
+  const counter    = document.getElementById('counter');
+  const progress   = document.getElementById('progress');
+  const slideNum   = document.getElementById('slideNum');
+
+  function goTo(idx) {
+    slides[current].classList.remove('active');
+    slides[current].classList.add('exit');
+    setTimeout(() => slides[current].classList.remove('exit'), 450);
+
+    current = idx;
+    slides[current].classList.add('active');
+
+    prevBtn.disabled = current === 0;
+    nextBtn.disabled = current === total - 1;
+    counter.textContent  = `${current + 1} / ${total}`;
+    slideNum.textContent = `${current + 1} / ${total}`;
+    progress.style.width = `${((current + 1) / total) * 100}%`;
+  }
+
+  prevBtn.addEventListener('click', () => { if (current > 0) goTo(current - 1); });
+  nextBtn.addEventListener('click', () => { if (current < total - 1) goTo(current + 1); });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') {
+      e.preventDefault(); if (current < total - 1) goTo(current + 1);
+    }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+      e.preventDefault(); if (current > 0) goTo(current - 1);
+    }
+  });
+
+  goTo(0);
+</script>
+</body>
+</html>

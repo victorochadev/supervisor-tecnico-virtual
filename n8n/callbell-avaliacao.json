@@ -1,0 +1,113 @@
+{
+  "name": "Callbell → Avaliação do Cliente → Supabase",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "callbell-avaliacao",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "f1a00001-0001-4000-8000-000000000001",
+      "name": "Webhook Callbell",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [200, 300],
+      "webhookId": "callbell-avaliacao"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\n\n// Suporta múltiplas estruturas de payload da Callbell\nconst conversationId =\n  body?.data?.conversation_uuid ??\n  body?.payload?.conversation?.id ??\n  body?.conversation_uuid ??\n  null;\n\nconst rawText = (\n  body?.data?.message?.text ??\n  body?.payload?.content ??\n  body?.message?.text ??\n  ''\n).trim();\n\nconst direction =\n  body?.data?.message?.direction ??\n  body?.payload?.sender?.type ??\n  body?.direction ??\n  '';\n\n// Apenas mensagens do cliente (incoming)\nconst isIncoming = direction === 'incoming' || direction === 'contact';\n\nconst ratingNum = parseInt(rawText, 10);\nconst isValidRating = isIncoming && !isNaN(ratingNum) && ratingNum >= 1 && ratingNum <= 5;\n\nreturn [{ json: { conversationId, rating: ratingNum, isValidRating } }];"
+      },
+      "id": "f1a00001-0002-4000-8000-000000000002",
+      "name": "Extrai Avaliação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict" },
+          "conditions": [
+            {
+              "id": "cond-valid",
+              "leftValue": "={{ $json.isValidRating }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            },
+            {
+              "id": "cond-conv",
+              "leftValue": "={{ $json.conversationId }}",
+              "rightValue": "",
+              "operator": { "type": "string", "operation": "notEquals" }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "f1a00001-0003-4000-8000-000000000003",
+      "name": "É avaliação válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "={{$env.SUPABASE_URL}}/rest/v1/conversations?callbell_conversation_id=eq.{{ $json.conversationId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey",        "value": "={{$env.SUPABASE_ANON_KEY}}" },
+            { "name": "Authorization", "value": "=Bearer {{$env.SUPABASE_ANON_KEY}}" },
+            { "name": "Content-Type",  "value": "application/json" },
+            { "name": "Prefer",        "value": "return=minimal" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"customer_rating\": {{ $json.rating }}\n}",
+        "options": {}
+      },
+      "id": "f1a00001-0004-4000-8000-000000000004",
+      "name": "Atualiza Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [860, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={ \"ok\": true }",
+        "options": {}
+      },
+      "id": "f1a00001-0005-4000-8000-000000000005",
+      "name": "Responde 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [860, 420]
+    }
+  ],
+  "connections": {
+    "Webhook Callbell": {
+      "main": [[{ "node": "Extrai Avaliação", "type": "main", "index": 0 }]]
+    },
+    "Extrai Avaliação": {
+      "main": [[{ "node": "É avaliação válida?", "type": "main", "index": 0 }]]
+    },
+    "É avaliação válida?": {
+      "main": [
+        [{ "node": "Atualiza Supabase", "type": "main", "index": 0 }],
+        [{ "node": "Responde 200",      "type": "main", "index": 0 }]
+      ]
+    },
+    "Atualiza Supabase": {
+      "main": [[{ "node": "Responde 200", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": { "executionOrder": "v1" },
+  "meta": { "instanceId": "supervisor-tecnico" },
+  "tags": []
+}

@@ -1,0 +1,110 @@
+{
+  "_comment": "Exemplo de resposta do Claude AI após análise de conversa pelo Supervisor Técnico Virtual",
+  "_version": "2026-06-01",
+  "_origin": "Retorno do nó HTTP Request ou Claude node no n8n após envio do prompt analise-conversa.txt",
+
+  "_raw_api_response": {
+    "_note": "Estrutura completa da API Anthropic Messages — o n8n usa o campo content[0].text",
+    "id": "msg_01XyZ9aBcDeF2GhI3JkLmN4O",
+    "type": "message",
+    "role": "assistant",
+    "model": "claude-sonnet-4-6",
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "usage": {
+      "input_tokens": 842,
+      "output_tokens": 178
+    },
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"urgency_level\":\"red\",\"urgency_reason\":\"O cliente Marcos Antônio Ferreira mencionou explicitamente o Procon ('Vou acionar o Procon'), processo judicial ('entrar com processo judicial') e advogado ('Meu advogado já está ciente do caso'). Além disso, relatou um produto com defeito sem resolução há 3 semanas e afirmou ter entrado em contato 4 vezes anteriormente sem êxito. O tom é hostil e a situação possui alto risco jurídico.\",\"has_legal_threat\":true,\"has_return_request\":false,\"is_problem_resolved\":false,\"should_close_conversation\":false,\"summary\":\"Cliente com produto defeituoso comprado há 3 semanas (pedido #78432) sem resolução após 4 tentativas de contato. Ameaçou acionar o Procon, entrar com processo judicial e afirmou que seu advogado já acompanha o caso. O problema permanece completamente em aberto e requer escalada imediata para a gerência.\"}"
+      }
+    ]
+  },
+
+  "_parsed_claude_output": {
+    "_note": "JSON extraído de content[0].text após JSON.parse() no n8n — este é o objeto usado nos próximos nós do workflow",
+    "urgency_level": "red",
+    "urgency_reason": "O cliente Marcos Antônio Ferreira mencionou explicitamente o Procon ('Vou acionar o Procon'), processo judicial ('entrar com processo judicial') e advogado ('Meu advogado já está ciente do caso'). Além disso, relatou um produto com defeito sem resolução há 3 semanas e afirmou ter entrado em contato 4 vezes anteriormente sem êxito. O tom é hostil e a situação possui alto risco jurídico.",
+    "has_legal_threat": true,
+    "has_return_request": false,
+    "is_problem_resolved": false,
+    "should_close_conversation": false,
+    "summary": "Cliente com produto defeituoso comprado há 3 semanas (pedido #78432) sem resolução após 4 tentativas de contato. Ameaçou acionar o Procon, entrar com processo judicial e afirmou que seu advogado já acompanha o caso. O problema permanece completamente em aberto e requer escalada imediata para a gerência."
+  },
+
+  "_examples_by_scenario": {
+    "_note": "Exemplos de resposta para os outros cenários do mock-data.json",
+
+    "scenario_yellow_return": {
+      "_conversation_id": "cb_conv_002",
+      "_contact": "Fernanda Lima Souza",
+      "urgency_level": "yellow",
+      "urgency_reason": "A cliente solicitou devolução e reembolso integral do pedido #65210. Demonstrou insatisfação crescente e ameaçou registrar reclamação no Reclame Aqui e cancelar a conta. Sem ameaças legais diretas, mas requer atenção antes que o tom se agrave.",
+      "has_legal_threat": false,
+      "has_return_request": true,
+      "is_problem_resolved": false,
+      "should_close_conversation": false,
+      "summary": "Cliente solicitou devolução e reembolso do pedido #65210 por insatisfação com o produto. O agente Roberto Mendes está verificando o pedido, mas a situação ainda não foi resolvida. Risco de escalada para o Reclame Aqui se não houver resposta rápida."
+    },
+
+    "scenario_yellow_delay": {
+      "_conversation_id": "cb_conv_003",
+      "_contact": "Carlos Eduardo Pinto",
+      "urgency_level": "yellow",
+      "urgency_reason": "O atendimento está aberto há mais de 15 horas sem resposta do agente após a última mensagem do cliente. Cliente demonstrou frustração explícita com o tempo de espera, classificando como 'desrespeito'. SLA crítico ultrapassado.",
+      "has_legal_threat": false,
+      "has_return_request": false,
+      "is_problem_resolved": false,
+      "should_close_conversation": false,
+      "summary": "Cliente aguarda informações sobre o pedido #54321 com atraso na entrega. Após resposta inicial do agente Aline Rodrigues, houve silêncio por mais de 15 horas. O cliente retornou demonstrando frustração pelo tempo de espera. Atendimento requer resposta urgente."
+    },
+
+    "scenario_green_resolved": {
+      "_conversation_id": "cb_conv_004",
+      "_contact": "Ana Paula Nascimento",
+      "urgency_level": "green",
+      "urgency_reason": "Interação simples e positiva. A cliente perguntou sobre prazo de entrega, recebeu uma resposta clara e agradeceu. Sem reclamações, tom cordial durante toda a conversa.",
+      "has_legal_threat": false,
+      "has_return_request": false,
+      "is_problem_resolved": true,
+      "should_close_conversation": true,
+      "summary": "Cliente consultou o prazo de entrega para o CEP 80010-000. A agente Juliana Costa forneceu a informação corretamente (3 a 5 dias úteis) e a cliente demonstrou satisfação. Conversa pode ser encerrada."
+    },
+
+    "scenario_green_closed": {
+      "_conversation_id": "cb_conv_005",
+      "_contact": "Ricardo Gomes Alves",
+      "urgency_level": "green",
+      "urgency_reason": "Solicitação de troca de produto atendida com agilidade. Cliente ficou satisfeito com o atendimento e a conversa foi encerrada dentro do prazo adequado.",
+      "has_legal_threat": false,
+      "has_return_request": false,
+      "is_problem_resolved": true,
+      "should_close_conversation": true,
+      "summary": "Cliente solicitou troca do produto pelo modelo maior. O agente Roberto Mendes processou a solicitação rapidamente. O cliente expressou satisfação com a rapidez do atendimento. Conversa encerrada com sucesso."
+    }
+  },
+
+  "_n8n_field_mapping": {
+    "_note": "Mapeamento dos campos do JSON do Claude para as tabelas do Supabase",
+    "urgency_status table": {
+      "conversation_id": "recuperado do contexto do webhook anterior",
+      "level":           "{{ $json._parsed_claude_output.urgency_level }}",
+      "reason":          "{{ $json._parsed_claude_output.urgency_reason }}",
+      "detected_at":     "{{ $now }}"
+    },
+    "conversations table (UPDATE)": {
+      "urgency_level":   "{{ $json._parsed_claude_output.urgency_level }}",
+      "updated_at":      "{{ $now }}"
+    },
+    "alerts table (condicional)": {
+      "alert_type legal":  "Criar alerta type='legal' se has_legal_threat === true",
+      "alert_type return": "Criar alerta type='return' se has_return_request === true",
+      "alert_type not_closed": "Criar alerta type='not_closed' se should_close_conversation === true e status !== 'closed'"
+    },
+    "callbell note": {
+      "content": "Concatenar summary + urgency_reason para criar nota automática no Callbell"
+    }
+  }
+}
